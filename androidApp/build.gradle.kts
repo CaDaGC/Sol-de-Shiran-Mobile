@@ -12,6 +12,7 @@ kotlin {
 }
 dependencies {
     implementation(project(":shared"))
+    implementation(libs.koin.core)
 
     implementation(libs.androidx.activity.compose)
 
@@ -27,6 +28,10 @@ android {
         applicationId = "pe.edu.upeu.solshiranmobile"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        val apiUrl = providers.gradleProperty("solshiran.apiUrl")
+            .orElse(providers.environmentVariable("SOLSHIRAN_API_URL"))
+            .orElse("http://10.0.2.2:8061").get()
+        buildConfigField("String", "API_URL", "\"" + apiUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         versionCode = 1
         versionName = "1.0"
     }
@@ -50,5 +55,6 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
