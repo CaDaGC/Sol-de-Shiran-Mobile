@@ -21,4 +21,35 @@ class RestauranteApiService(private val cliente: HttpClient, private val configu
         respuesta.exigirExito()
         return respuesta.body()
     }
+
+    suspend fun categoriasCarta(
+        token: String,
+        idRestaurante: Long,
+        idReserva: Long? = null
+    ): List<CategoriaCartaDto> {
+        val respuesta = cliente.get(configuracion.origen + "/api/restaurante/locales/$idRestaurante/categorias") {
+            bearerAuth(token)
+            parameter("idReserva", idReserva)
+        }
+        respuesta.exigirExito()
+        return respuesta.body()
+    }
+
+    suspend fun productosCarta(
+        token: String,
+        idRestaurante: Long,
+        idReserva: Long? = null,
+        idCategoria: Long? = null,
+        tipo: String? = null
+    ): List<ProductoCartaDto> {
+        val respuesta = cliente.get(configuracion.origen + "/api/restaurante/locales/$idRestaurante/productos") {
+            bearerAuth(token)
+            parameter("idReserva", idReserva)
+            parameter("idCategoria", idCategoria)
+            parameter("tipo", tipo)
+        }
+        respuesta.exigirExito()
+        return respuesta.body()
+    }
+
 }

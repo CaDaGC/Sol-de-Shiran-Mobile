@@ -20,10 +20,14 @@ import coil3.compose.SubcomposeAsyncImage
 import pe.edu.upeu.solshiranmobile.domain.model.Restaurante
 
 @Composable
-fun RestaurantesScreen(viewModel: RestaurantesViewModel) {
+fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = false) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.cargar() }
     val seleccion = estado.seleccion
+    if (abrirCarta && seleccion != null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),

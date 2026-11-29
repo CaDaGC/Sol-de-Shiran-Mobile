@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
+import pe.edu.upeu.solshiranmobile.navigation.CartaDigital
 import pe.edu.upeu.solshiranmobile.presentation.auth.LoginScreen
 import pe.edu.upeu.solshiranmobile.presentation.auth.LoginViewModel
 import pe.edu.upeu.solshiranmobile.presentation.navigation.PrincipalScreen
@@ -16,7 +17,7 @@ import pe.edu.upeu.solshiranmobile.presentation.sesion.SesionViewModel
 import pe.edu.upeu.solshiranmobile.presentation.theme.TemaSolShiran
 
 @Composable
-fun App() {
+fun App(pantallaCarta: (@Composable (CartaDigital, () -> Unit) -> Unit)? = null) {
     val sesionVm = koinViewModel<SesionViewModel>()
     val estado by sesionVm.estado.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { sesionVm.validarVigencia() }
@@ -29,7 +30,7 @@ fun App() {
                     val loginVm = koinViewModel<LoginViewModel>()
                     val login by loginVm.estado.collectAsStateWithLifecycle()
                     LoginScreen(login, estado.mensaje, loginVm::cambiarCorreo, loginVm::cambiarContrasena, loginVm::alternarContrasena, loginVm::ingresar)
-                } else key(sesion.idUsuario, sesion.expiraEn) { PrincipalScreen(sesion, estado.cerrando, sesionVm::cerrarSesion) }
+                } else key(sesion.idUsuario, sesion.expiraEn) { PrincipalScreen(sesion, estado.cerrando, sesionVm::cerrarSesion, pantallaCarta) }
             }
         }
     }
