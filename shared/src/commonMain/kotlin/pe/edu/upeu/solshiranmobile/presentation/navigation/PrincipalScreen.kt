@@ -27,6 +27,8 @@ import pe.edu.upeu.solshiranmobile.presentation.carrito.ResultadoAgregar
 import pe.edu.upeu.solshiranmobile.presentation.components.*
 import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioScreen
 import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioViewModel
+import pe.edu.upeu.solshiranmobile.presentation.pedidos.HistorialPedidosScreen
+import pe.edu.upeu.solshiranmobile.presentation.pedidos.HistorialPedidosViewModel
 
 private const val RUTA_PRINCIPAL = "principal"
 
@@ -85,7 +87,10 @@ fun PrincipalScreen(
                     else navegar(DestinoPrincipal.INICIO)
                 }) { IconoApp(TipoIcono.VOLVER, "Volver al inicio") }
             },
-            actions = { TextButton(onClick = { confirmarSalida = true }, enabled = !cerrando) { Text("Salir") } }) },
+            actions = {
+                if (actual == DestinoPrincipal.INICIO) TextButton(onClick = { navegar(DestinoPrincipal.PEDIDOS) }) { Text("Mis pedidos") }
+                TextButton(onClick = { confirmarSalida = true }, enabled = !cerrando) { Text("Salir") }
+            }) },
         bottomBar = { if (!enCarta && !enCarrito) NavigationBar {
             DestinoPrincipal.entries.forEach { destino ->
                 val requiereEstadia = destino == DestinoPrincipal.RESTAURANTES || destino == DestinoPrincipal.CARRITO
@@ -107,6 +112,10 @@ fun PrincipalScreen(
             modifier = Modifier.fillMaxSize().padding(espacio)
         ) {
             composable(DestinoPrincipal.INICIO.ruta) { InicioScreen(sesion, estado, inicio::verificar, { navegar(DestinoPrincipal.RESTAURANTES) }) }
+            composable(DestinoPrincipal.PEDIDOS.ruta) {
+                val pedidos = koinViewModel<HistorialPedidosViewModel>(key = "pedidos-${sesion.idUsuario}-${sesion.expiraEn}")
+                HistorialPedidosScreen(pedidos)
+            }
             composable(DestinoPrincipal.RESTAURANTES.ruta) {
                 RestaurantesScreen(restaurantes, abrirCarta = pantallaCarta != null)
             }
@@ -155,7 +164,7 @@ fun PrincipalScreen(
                 }
             }
             DestinoPrincipal.entries.filter {
-                it != DestinoPrincipal.INICIO && it != DestinoPrincipal.RESTAURANTES &&
+                it != DestinoPrincipal.INICIO && it != DestinoPrincipal.RESTAURANTES && it != DestinoPrincipal.PEDIDOS &&
                     (it != DestinoPrincipal.CARRITO || pantallaCarta == null)
             }.forEach { destino ->
                 composable(destino.ruta) { SeccionPendienteScreen(destino, sesion, { navegar(DestinoPrincipal.INICIO) }, { confirmarSalida = true }) }

@@ -16,6 +16,7 @@ import pe.edu.upeu.solshiranmobile.domain.model.Sesion
 import pe.edu.upeu.solshiranmobile.presentation.auth.LoginViewModel
 import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioViewModel
 import pe.edu.upeu.solshiranmobile.presentation.sesion.SesionViewModel
+import pe.edu.upeu.solshiranmobile.presentation.pedidos.HistorialPedidosViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppModuleTest {
@@ -36,6 +37,7 @@ class AppModuleTest {
             val sesion = app.koin.get<SesionViewModel>(); almacen.put("sesion", sesion)
             almacen.put("login", app.koin.get<LoginViewModel>())
             almacen.put("inicio", app.koin.get<InicioViewModel>())
+            almacen.put("historial", app.koin.get<HistorialPedidosViewModel>())
             runCurrent(); assertFalse(sesion.estado.value.comprobando)
         } finally { almacen.clear(); app.close(); Dispatchers.resetMain() }
     }
