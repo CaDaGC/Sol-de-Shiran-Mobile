@@ -12,6 +12,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
 import org.koin.compose.viewmodel.koinViewModel
+import pe.edu.upeu.solshiranmobile.presentation.restaurantes.RestaurantesScreen
+import pe.edu.upeu.solshiranmobile.presentation.restaurantes.RestaurantesViewModel
 import pe.edu.upeu.solshiranmobile.domain.model.Sesion
 import pe.edu.upeu.solshiranmobile.navigation.DestinoPrincipal
 import pe.edu.upeu.solshiranmobile.presentation.components.*
@@ -23,6 +25,8 @@ import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioViewModel
 fun PrincipalScreen(sesion: Sesion, cerrando: Boolean, cerrarSesion: () -> Unit) {
     val inicio = koinViewModel<InicioViewModel>(key = "inicio-" + sesion.idUsuario + "-" + sesion.expiraEn)
     val estado by inicio.estado.collectAsStateWithLifecycle()
+    val restaurantes = koinViewModel<RestaurantesViewModel>(key = "restaurantes-" + sesion.idUsuario + "-" + sesion.expiraEn)
+    val estadoRestaurantes by restaurantes.estado.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val entrada by nav.currentBackStackEntryAsState()
     val ruta = entrada?.destination?.route ?: DestinoPrincipal.INICIO.ruta
@@ -38,7 +42,7 @@ fun PrincipalScreen(sesion: Sesion, cerrando: Boolean, cerrarSesion: () -> Unit)
     }
     Scaffold(
         topBar = { TopAppBar(title = { Text(if (actual == DestinoPrincipal.INICIO) "Sol de Shirán" else actual.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { if (actual != DestinoPrincipal.INICIO) IconButton(onClick = { navegar(DestinoPrincipal.INICIO) }) { IconoApp(TipoIcono.VOLVER, "Volver al inicio") } },
+            navigationIcon = { if (actual != DestinoPrincipal.INICIO) IconButton(onClick = { if (actual == DestinoPrincipal.RESTAURANTES && estadoRestaurantes.seleccion != null) restaurantes.volver() else navegar(DestinoPrincipal.INICIO) }) { IconoApp(TipoIcono.VOLVER, "Volver al inicio") } },
             actions = { TextButton(onClick = { confirmarSalida = true }, enabled = !cerrando) { Text("Salir") } }) },
         bottomBar = { NavigationBar {
             DestinoPrincipal.entries.forEach { destino ->
@@ -56,7 +60,10 @@ fun PrincipalScreen(sesion: Sesion, cerrando: Boolean, cerrarSesion: () -> Unit)
     ) { espacio ->
         NavHost(navController = nav, startDestination = DestinoPrincipal.INICIO.ruta, modifier = Modifier.fillMaxSize().padding(espacio)) {
             composable(DestinoPrincipal.INICIO.ruta) { InicioScreen(sesion, estado, inicio::verificar, { navegar(DestinoPrincipal.RESTAURANTES) }) }
-            DestinoPrincipal.entries.filter { it != DestinoPrincipal.INICIO }.forEach { destino ->
+            composable(DestinoPrincipal.RESTAURANTES.ruta) {
+                RestaurantesScreen(restaurantes)
+            }
+            DestinoPrincipal.entries.filter { it != DestinoPrincipal.INICIO && it != DestinoPrincipal.RESTAURANTES }.forEach { destino ->
                 composable(destino.ruta) { SeccionPendienteScreen(destino, sesion, { navegar(DestinoPrincipal.INICIO) }, { confirmarSalida = true }) }
             }
         }

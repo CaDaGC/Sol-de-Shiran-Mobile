@@ -13,10 +13,14 @@ import pe.edu.upeu.solshiranmobile.presentation.auth.LoginViewModel
 import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioViewModel
 import pe.edu.upeu.solshiranmobile.presentation.sesion.SesionViewModel
 
+import pe.edu.upeu.solshiranmobile.presentation.restaurantes.RestaurantesViewModel
+
 val dataModule = module {
     single { HttpClientFactory.crear(get()) } onClose { it?.close() }
     single { AuthApiService(get(), get()) }
     single { EstadiaApiService(get(), get()) }
+    single { RestauranteApiService(get(), get()) }
+    single<RestauranteRepository> { RestauranteRepositoryImpl(get(), get()) }
     single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
     single<EstadiaRepository> { EstadiaRepositoryImpl(get()) }
 }
@@ -26,11 +30,14 @@ val domainModule = module {
     factory { CerrarSesionUseCase(get()) }
     factory { ObservarSesionUseCase(get()) }
     factory { ConsultarEstadiaUseCase(get(), get()) }
+    factory { ConsultarRestaurantesUseCase(get(), get()) }
+    factory { SeleccionarRestauranteUseCase(get(), get()) }
 }
 val presentationModule = module {
     viewModel { LoginViewModel(get()) }
     viewModel { SesionViewModel(get(), get(), get()) }
     viewModel { InicioViewModel(get()) }
+    viewModel { RestaurantesViewModel(get(), get()) }
 }
 fun initKoin(moduloPlataforma: Module) {
     startKoin { modules(dataModule, domainModule, presentationModule, moduloPlataforma) }
