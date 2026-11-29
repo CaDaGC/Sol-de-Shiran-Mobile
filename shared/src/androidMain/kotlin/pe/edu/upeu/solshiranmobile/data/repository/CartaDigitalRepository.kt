@@ -42,7 +42,8 @@ class CartaDigitalRepository(
                 descripcion = producto.descripcion,
                 precio = producto.precio,
                 disponible = producto.disponible,
-                imagenUrl = resolverImagenRestaurante(producto.imagenUrl, configuracion.origen)
+                imagenUrl = resolverImagenRestaurante(producto.imagenUrl, configuracion.origen),
+                tiempoPreparacionMin = producto.tiempoPreparacionMin
             )
         }
     }

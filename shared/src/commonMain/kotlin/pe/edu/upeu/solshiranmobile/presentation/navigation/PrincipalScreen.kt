@@ -16,12 +16,19 @@ import androidx.navigation.toRoute
 import org.koin.compose.viewmodel.koinViewModel
 import pe.edu.upeu.solshiranmobile.presentation.restaurantes.RestaurantesScreen
 import pe.edu.upeu.solshiranmobile.presentation.restaurantes.RestaurantesViewModel
+import pe.edu.upeu.solshiranmobile.domain.model.EntregaPedido
 import pe.edu.upeu.solshiranmobile.domain.model.Sesion
 import pe.edu.upeu.solshiranmobile.navigation.CartaDigital
 import pe.edu.upeu.solshiranmobile.navigation.DestinoPrincipal
+import pe.edu.upeu.solshiranmobile.presentation.carrito.AccionesCarritoCarta
+import pe.edu.upeu.solshiranmobile.presentation.carrito.CarritoScreen
+import pe.edu.upeu.solshiranmobile.presentation.carrito.CarritoViewModel
+import pe.edu.upeu.solshiranmobile.presentation.carrito.ResultadoAgregar
 import pe.edu.upeu.solshiranmobile.presentation.components.*
 import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioScreen
 import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioViewModel
+
+private const val RUTA_PRINCIPAL = "principal"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,7 +36,7 @@ fun PrincipalScreen(
     sesion: Sesion,
     cerrando: Boolean,
     cerrarSesion: () -> Unit,
-    pantallaCarta: (@Composable (CartaDigital, () -> Unit) -> Unit)? = null
+    pantallaCarta: (@Composable (CartaDigital, () -> Unit, AccionesCarritoCarta) -> Unit)? = null
 ) {
     val inicio = koinViewModel<InicioViewModel>(key = "inicio-" + sesion.idUsuario + "-" + sesion.expiraEn)
     val estado by inicio.estado.collectAsStateWithLifecycle()
@@ -40,14 +47,20 @@ fun PrincipalScreen(
     val enCarta = entrada?.destination?.hasRoute<CartaDigital>() == true
     val ruta = entrada?.destination?.route ?: DestinoPrincipal.INICIO.ruta
     val actual = DestinoPrincipal.entries.firstOrNull { it.ruta == ruta } ?: DestinoPrincipal.INICIO
+    val enCarrito = pantallaCarta != null && actual == DestinoPrincipal.CARRITO
     var confirmarSalida by rememberSaveable { mutableStateOf(false) }
     val habilitado = estado.estadia?.activa == true && !estado.cargando && estado.error == null
+    val puedePedir by rememberUpdatedState(habilitado)
     fun navegar(destino: DestinoPrincipal) {
         nav.navigate(destino.ruta) { popUpTo(nav.graph.startDestinationId) { saveState = true }; launchSingleTop = true; restoreState = true }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { inicio.verificar() }
-    LaunchedEffect(habilitado, ruta) {
-        if (!habilitado && actual in listOf(DestinoPrincipal.RESTAURANTES, DestinoPrincipal.CARRITO)) navegar(DestinoPrincipal.INICIO)
+    LaunchedEffect(habilitado, ruta, estado.cargando) {
+        val requiereEstadia = enCarta || actual == DestinoPrincipal.RESTAURANTES ||
+            (actual == DestinoPrincipal.CARRITO && !enCarrito)
+        if (!habilitado && !estado.cargando && requiereEstadia) {
+            navegar(DestinoPrincipal.INICIO)
+        }
     }
     val seleccion = estadoRestaurantes.seleccion
     LaunchedEffect(pantallaCarta, seleccion, ruta, habilitado) {
@@ -61,16 +74,19 @@ fun PrincipalScreen(
         }
     }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(when { enCarta -> "Carta digital"; actual == DestinoPrincipal.INICIO -> "Sol de Shirán"; else -> actual.titulo }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        topBar = { TopAppBar(title = { Text(when { enCarta -> "Carta digital"; enCarrito -> "Carrito de pedido"; actual == DestinoPrincipal.INICIO -> "Sol de Shirán"; else -> actual.titulo }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = {
                 if (enCarta) IconButton(onClick = { nav.popBackStack() }) { IconoApp(TipoIcono.VOLVER, "Volver a restaurantes") }
+                else if (enCarrito) IconButton(onClick = {
+                    if (!nav.popBackStack()) navegar(DestinoPrincipal.INICIO)
+                }) { IconoApp(TipoIcono.VOLVER, "Volver") }
                 else if (actual != DestinoPrincipal.INICIO) IconButton(onClick = {
                     if (actual == DestinoPrincipal.RESTAURANTES && estadoRestaurantes.seleccion != null) restaurantes.volver()
                     else navegar(DestinoPrincipal.INICIO)
                 }) { IconoApp(TipoIcono.VOLVER, "Volver al inicio") }
             },
             actions = { TextButton(onClick = { confirmarSalida = true }, enabled = !cerrando) { Text("Salir") } }) },
-        bottomBar = { if (!enCarta) NavigationBar {
+        bottomBar = { if (!enCarta && !enCarrito) NavigationBar {
             DestinoPrincipal.entries.forEach { destino ->
                 val requiereEstadia = destino == DestinoPrincipal.RESTAURANTES || destino == DestinoPrincipal.CARRITO
                 NavigationBarItem(selected = actual == destino, onClick = { navegar(destino) }, enabled = !requiereEstadia || habilitado,
@@ -84,17 +100,64 @@ fun PrincipalScreen(
             }
         } },
     ) { espacio ->
-        NavHost(navController = nav, startDestination = DestinoPrincipal.INICIO.ruta, modifier = Modifier.fillMaxSize().padding(espacio)) {
+        NavHost(
+            navController = nav,
+            startDestination = DestinoPrincipal.INICIO.ruta,
+            route = RUTA_PRINCIPAL,
+            modifier = Modifier.fillMaxSize().padding(espacio)
+        ) {
             composable(DestinoPrincipal.INICIO.ruta) { InicioScreen(sesion, estado, inicio::verificar, { navegar(DestinoPrincipal.RESTAURANTES) }) }
             composable(DestinoPrincipal.RESTAURANTES.ruta) {
                 RestaurantesScreen(restaurantes, abrirCarta = pantallaCarta != null)
             }
             if (pantallaCarta != null) {
                 composable<CartaDigital> { entradaCarta ->
-                    pantallaCarta(entradaCarta.toRoute<CartaDigital>()) { nav.popBackStack() }
+                    val padre = remember(entradaCarta) { nav.getBackStackEntry(RUTA_PRINCIPAL) }
+                    val carrito = koinViewModel<CarritoViewModel>(viewModelStoreOwner = padre)
+                    val estadoCarrito by carrito.estado.collectAsStateWithLifecycle()
+                    val carta = entradaCarta.toRoute<CartaDigital>()
+                    val estadia = estado.estadia?.estadias?.firstOrNull { it.idReserva == carta.idReserva }
+                    val entrega = estadia?.let {
+                        EntregaPedido(carta.idRestaurante, carta.nombreRestaurante, it.idReserva, it.nombreCabana)
+                    }
+                    pantallaCarta(carta, { nav.popBackStack() }, AccionesCarritoCarta(
+                        cantidad = estadoCarrito.carrito?.cantidad ?: 0,
+                        puedeAgregar = puedePedir && entrega != null && estadoCarrito.puedeEditar,
+                        agregar = { producto, reemplazar ->
+                            if (entrega != null && puedePedir) carrito.agregar(entrega, producto, reemplazar)
+                            else ResultadoAgregar.NO_DISPONIBLE
+                        },
+                        abrir = { nav.navigate(DestinoPrincipal.CARRITO.ruta) { launchSingleTop = true } }
+                    ))
+                }
+                composable(DestinoPrincipal.CARRITO.ruta) { entradaCarrito ->
+                    val padre = remember(entradaCarrito) { nav.getBackStackEntry(RUTA_PRINCIPAL) }
+                    val carrito = koinViewModel<CarritoViewModel>(viewModelStoreOwner = padre)
+                    val estadoCarrito by carrito.estado.collectAsStateWithLifecycle()
+                    val idReserva = estadoCarrito.carrito?.entrega?.idReserva
+                    val entregaVigente = puedePedir && estado.estadia?.estadias?.any { it.idReserva == idReserva } == true
+                    CarritoScreen(
+                        estado = estadoCarrito,
+                        entregaVigente = entregaVigente,
+                        verificandoEstadia = estado.cargando,
+                        cambiarCantidad = carrito::cambiarCantidad,
+                        cambiarObservaciones = carrito::cambiarObservaciones,
+                        elegirPago = carrito::elegirPago,
+                        enviar = { carrito.enviar(entregaVigente) },
+                        irARestaurantes = {
+                            carrito.cerrarConfirmacion()
+                            if (!puedePedir) navegar(DestinoPrincipal.INICIO)
+                            else if (!nav.popBackStack(DestinoPrincipal.RESTAURANTES.ruta, inclusive = false)) {
+                                navegar(DestinoPrincipal.RESTAURANTES)
+                            }
+                        }
+                    )
                 }
             }
-            DestinoPrincipal.entries.filter { it != DestinoPrincipal.INICIO && it != DestinoPrincipal.RESTAURANTES }.forEach { destino ->
+            DestinoPrincipal.entries.filter {
+                it != DestinoPrincipal.INICIO && it != DestinoPrincipal.RESTAURANTES &&
+                    (it != DestinoPrincipal.CARRITO || pantallaCarta == null)
+            }.forEach { destino ->
                 composable(destino.ruta) { SeccionPendienteScreen(destino, sesion, { navegar(DestinoPrincipal.INICIO) }, { confirmarSalida = true }) }
             }
         }

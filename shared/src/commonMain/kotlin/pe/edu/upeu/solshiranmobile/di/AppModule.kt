@@ -10,6 +10,7 @@ import pe.edu.upeu.solshiranmobile.data.repository.*
 import pe.edu.upeu.solshiranmobile.domain.repository.*
 import pe.edu.upeu.solshiranmobile.domain.usecase.*
 import pe.edu.upeu.solshiranmobile.presentation.auth.LoginViewModel
+import pe.edu.upeu.solshiranmobile.presentation.carrito.CarritoViewModel
 import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioViewModel
 import pe.edu.upeu.solshiranmobile.presentation.sesion.SesionViewModel
 
@@ -20,6 +21,8 @@ val dataModule = module {
     single { AuthApiService(get(), get()) }
     single { EstadiaApiService(get(), get()) }
     single { RestauranteApiService(get(), get()) }
+    single { PedidoApiService(get(), get()) }
+    single<PedidoRepository> { PedidoRepositoryImpl(get()) }
     single<RestauranteRepository> { RestauranteRepositoryImpl(get(), get()) }
     single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
     single<EstadiaRepository> { EstadiaRepositoryImpl(get()) }
@@ -32,12 +35,14 @@ val domainModule = module {
     factory { ConsultarEstadiaUseCase(get(), get()) }
     factory { ConsultarRestaurantesUseCase(get(), get()) }
     factory { SeleccionarRestauranteUseCase(get(), get()) }
+    factory { EnviarPedidoUseCase(get(), get()) }
 }
 val presentationModule = module {
     viewModel { LoginViewModel(get()) }
     viewModel { SesionViewModel(get(), get(), get()) }
     viewModel { InicioViewModel(get()) }
     viewModel { RestaurantesViewModel(get(), get()) }
+    viewModel { CarritoViewModel(get(), get()) }
 }
 fun initKoin(moduloPlataforma: Module) {
     startKoin { modules(dataModule, domainModule, presentationModule, moduloPlataforma) }

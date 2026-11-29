@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         solicitarRedLocalDePrueba()
-        setContent { App(pantallaCarta = { ruta, volver -> CartaDigitalScreen(ruta, volver) }) }
+        setContent { App(pantallaCarta = { ruta, volver, carrito -> CartaDigitalScreen(ruta, volver, carrito) }) }
     }
 
     private fun solicitarRedLocalDePrueba() {

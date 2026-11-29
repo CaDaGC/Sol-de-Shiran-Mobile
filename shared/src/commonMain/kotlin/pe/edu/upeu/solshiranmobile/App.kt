@@ -12,12 +12,13 @@ import org.koin.compose.viewmodel.koinViewModel
 import pe.edu.upeu.solshiranmobile.navigation.CartaDigital
 import pe.edu.upeu.solshiranmobile.presentation.auth.LoginScreen
 import pe.edu.upeu.solshiranmobile.presentation.auth.LoginViewModel
+import pe.edu.upeu.solshiranmobile.presentation.carrito.AccionesCarritoCarta
 import pe.edu.upeu.solshiranmobile.presentation.navigation.PrincipalScreen
 import pe.edu.upeu.solshiranmobile.presentation.sesion.SesionViewModel
 import pe.edu.upeu.solshiranmobile.presentation.theme.TemaSolShiran
 
 @Composable
-fun App(pantallaCarta: (@Composable (CartaDigital, () -> Unit) -> Unit)? = null) {
+fun App(pantallaCarta: (@Composable (CartaDigital, () -> Unit, AccionesCarritoCarta) -> Unit)? = null) {
     val sesionVm = koinViewModel<SesionViewModel>()
     val estado by sesionVm.estado.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { sesionVm.validarVigencia() }

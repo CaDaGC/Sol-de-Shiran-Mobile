@@ -11,5 +11,6 @@ data class ProductoCarta(
     val descripcion: String?,
     val precio: Double,
     val disponible: Boolean,
-    val imagenUrl: String?
+    val imagenUrl: String?,
+    val tiempoPreparacionMin: Int? = null
 )
