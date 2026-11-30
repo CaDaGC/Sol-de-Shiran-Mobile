@@ -2,8 +2,6 @@ package pe.edu.upeu.solshiranmobile.presentation.pedidos
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,16 +20,14 @@ import pe.edu.upeu.solshiranmobile.domain.model.PedidoDetalle
 import pe.edu.upeu.solshiranmobile.presentation.components.IconoApp
 import pe.edu.upeu.solshiranmobile.presentation.components.TipoIcono
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistorialPedidosScreen(modelo: HistorialPedidosViewModel) {
     val estado by modelo.estado.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { modelo.cargar() }
-    HistorialPedidosContenido(estado, modelo::cargar, modelo::reintentar, modelo::abrirDetalle)
     if (estado.pedidoAbierto != null) {
-        ModalBottomSheet(onDismissRequest = modelo::cerrarDetalle) {
-            DetallePedidoContenido(estado, modelo::actualizarDetalle)
-        }
+        DetallePedidoContenido(estado, modelo::cerrarDetalle, modelo::actualizarDetalle)
+    } else {
+        HistorialPedidosContenido(estado, modelo::cargar, modelo::reintentar, modelo::abrirDetalle)
     }
 }
 
@@ -127,51 +123,74 @@ private fun ResumenPedidoCard(pedido: PedidoResumen, abrir: () -> Unit) {
 }
 
 @Composable
-private fun DetallePedidoContenido(estado: HistorialPedidosUiState, actualizar: () -> Unit) {
+private fun DetallePedidoContenido(estado: HistorialPedidosUiState, volver: () -> Unit, actualizar: () -> Unit) {
     val pedido = estado.detalle
-    Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).verticalScroll(rememberScrollState())
-        .padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Detalle del pedido", style = MaterialTheme.typography.headlineSmall)
-            TextButton(onClick = actualizar, enabled = !estado.cargandoDetalle) { Text("Actualizar") }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = volver) { Text("‹ Volver a mis pedidos") }
+                TextButton(onClick = actualizar, enabled = !estado.cargandoDetalle) { Text("Actualizar") }
+            }
         }
-        if (estado.cargandoDetalle) LinearProgressIndicator(Modifier.fillMaxWidth())
-        estado.errorDetalle?.let { error ->
+        if (estado.cargandoDetalle) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        estado.errorDetalle?.let { error -> item {
             Text(error, color = MaterialTheme.colorScheme.error)
             TextButton(onClick = actualizar, enabled = !estado.cargandoDetalle) { Text("Reintentar") }
-        }
+        } }
         if (pedido != null) {
-            Text(pedido.codigo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text("${pedido.restaurante} · Entrega en ${pedido.cabana}")
-            Text("Pedido: ${fechaPedidoLegible(pedido.fecha)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            pedido.fechaEntrega?.let { Text("Entregado: ${fechaPedidoLegible(it)}") }
-            HorizontalDivider()
-            SeguimientoPedido(pedido)
-            HorizontalDivider()
-            Text("Productos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            pedido.lineas.forEach { linea ->
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${linea.cantidad} × ${linea.nombre}", modifier = Modifier.weight(1f))
-                        Text(montoPedido(linea.subtotalCentimos))
+            item {
+                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(pedido.codigo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(pedido.restaurante, style = MaterialTheme.typography.titleMedium)
+                        Text("${fechaPedidoLegible(pedido.fecha)} · ${etiquetaEstado(pedido.estado)}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        HorizontalDivider()
+                        SeguimientoPedido(pedido)
                     }
-                    Text("${montoPedido(linea.precioUnitarioCentimos)} por unidad",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    linea.observaciones?.takeIf { it.isNotBlank() }?.let { Text("Nota: $it") }
                 }
             }
-            HorizontalDivider()
-            Text("Total: ${montoPedido(pedido.totalCentimos)}", style = MaterialTheme.typography.titleMedium)
-            Text("Pago: ${etiquetaMetodoPago(pedido.metodoPago)} · ${etiquetaEstadoPago(pedido.estadoPago)}")
+            item {
+                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Detalle del pedido", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        pedido.lineas.forEach { linea ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${linea.cantidad} × ${linea.nombre}", modifier = Modifier.weight(1f))
+                                Text(montoPedido(linea.subtotalCentimos))
+                            }
+                            linea.observaciones?.takeIf { it.isNotBlank() }?.let {
+                                Text("Nota: $it", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        HorizontalDivider()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text("Método de pago", style = MaterialTheme.typography.labelMedium)
+                                Text(etiquetaMetodoPago(pedido.metodoPago))
+                                Text(etiquetaEstadoPago(pedido.estadoPago), style = MaterialTheme.typography.bodySmall)
+                            }
+                            Column {
+                                Text("Total", style = MaterialTheme.typography.labelMedium)
+                                Text(montoPedido(pedido.totalCentimos), color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        HorizontalDivider()
+                        Text("Entregar en: ${pedido.cabana}")
+                        pedido.fechaEntrega?.let { Text("Entregado: ${fechaPedidoLegible(it)}") }
+                    }
+                }
+            }
         }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
 private fun SeguimientoPedido(pedido: PedidoDetalle) {
-    Text("Seguimiento", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     if (pedido.estado == "RECHAZADO") {
         Text("Pedido rechazado", color = MaterialTheme.colorScheme.error)
         pedido.motivoRechazo?.let { Text("Motivo: $it") }
@@ -179,14 +198,28 @@ private fun SeguimientoPedido(pedido: PedidoDetalle) {
     }
     val pasos = listOf("NUEVO", "EN_PREPARACION", "EN_ENTREGA", "FINALIZADO")
     val indice = pasos.indexOf(pedido.estado)
-    pasos.forEachIndexed { posicion, paso ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (posicion <= indice) "●" else "○", color = MaterialTheme.colorScheme.primary)
-            Text(etiquetaEstado(paso), color = if (posicion <= indice) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        pasos.forEachIndexed { posicion, paso ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Surface(shape = RoundedCornerShape(50),
+                    color = if (posicion <= indice) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant) {
+                    Text(if (posicion < indice) "✓" else "●", Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        color = if (posicion <= indice) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(etiquetaEstado(paso), style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
+    Text("Estado: ${mensajeEstadoPedido(pedido.estado)}", style = MaterialTheme.typography.bodyMedium)
     if (indice == -1) Text("Estado por confirmar: ${pedido.estado}")
+}
+
+private fun mensajeEstadoPedido(estado: String) = when (estado) {
+    "NUEVO" -> "El restaurante recibió tu pedido."
+    "EN_PREPARACION" -> "Tu pedido se está preparando en la cocina del restaurante."
+    "EN_ENTREGA" -> "Tu pedido está en camino a la cabaña."
+    "FINALIZADO" -> "Tu pedido fue entregado."
+    else -> "Consulta el estado actualizado de tu pedido."
 }
 
 private fun montoPedido(centimos: Long) = "S/ ${centimos / 100}.${(centimos % 100).toString().padStart(2, '0')}"
