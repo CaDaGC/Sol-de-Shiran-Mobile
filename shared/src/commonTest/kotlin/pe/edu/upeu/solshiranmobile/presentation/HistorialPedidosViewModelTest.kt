@@ -21,6 +21,7 @@ class HistorialPedidosViewModelTest {
         val auth=FakeAuthRepository().apply { guardarSesion(sesionPrueba()) }
         var falla=false; val solicitudes=mutableListOf<Int>()
         val repo=object:HistorialPedidosRepository {
+            override suspend fun detalle(sesion:Sesion,idPedido:Long):PedidoDetalle = error("No se usa en esta prueba")
             override suspend fun consultar(sesion:Sesion,pagina:Int):HistorialPedidos {
                 solicitudes.add(pagina)
                 if(falla) throw ErrorAplicacion("Sin conexión")
@@ -47,6 +48,7 @@ class HistorialPedidosViewModelTest {
         val auth=FakeAuthRepository().apply { guardarSesion(sesionPrueba()) }
         val espera=CompletableDeferred<Unit>()
         val repo=object:HistorialPedidosRepository {
+            override suspend fun detalle(sesion:Sesion,idPedido:Long):PedidoDetalle = error("No se usa en esta prueba")
             override suspend fun consultar(sesion:Sesion,pagina:Int):HistorialPedidos {
                 if(pagina==0) espera.await()
                 return pagina(pagina)
@@ -64,6 +66,7 @@ class HistorialPedidosViewModelTest {
     @Test fun historialNoExigeEstadiaActivaYRechazaPaginasNegativas() = runTest {
         val auth=FakeAuthRepository().apply { guardarSesion(sesionPrueba()) }; var consultas=0
         val repo=object:HistorialPedidosRepository {
+            override suspend fun detalle(sesion:Sesion,idPedido:Long):PedidoDetalle = error("No se usa en esta prueba")
             override suspend fun consultar(sesion:Sesion,pagina:Int):HistorialPedidos { consultas++; return pagina(pagina) }
         }
         val consultar=ConsultarHistorialPedidosUseCase(auth,repo)
