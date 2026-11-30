@@ -50,6 +50,12 @@ class CartaDigitalViewModel(
         cargar(filtro.idCategoria)
     }
 
+    fun actualizarCarta() {
+        if (actual.value.cargando) return
+        categoriasCargadas = false
+        reintentar()
+    }
+
     private fun cargar(idCategoria: Long?) {
         consulta?.cancel()
         actual.update {
@@ -67,9 +73,10 @@ class CartaDigitalViewModel(
                         val categorias = carta.categorias(sesion, ruta.idRestaurante, ruta.idReserva)
                         ensureActive()
                         categoriasCargadas = true
-                        actual.update { it.copy(categorias = categorias) }
+                        val categoriaVigente = idCategoria?.takeIf { id -> categorias.any { it.id == id } }
+                        actual.update { it.copy(categorias = categorias, idCategoria = categoriaVigente) }
                     }
-                    carta.productos(sesion, ruta.idRestaurante, ruta.idReserva, idCategoria, null)
+                    carta.productos(sesion, ruta.idRestaurante, ruta.idReserva, actual.value.idCategoria, null)
                 }
                 ensureActive()
                 actual.update { it.copy(productos = productos, cargando = false) }

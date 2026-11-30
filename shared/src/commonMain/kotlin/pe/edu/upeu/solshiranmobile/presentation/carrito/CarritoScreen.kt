@@ -2,12 +2,15 @@ package pe.edu.upeu.solshiranmobile.presentation.carrito
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -27,11 +30,13 @@ import pe.edu.upeu.solshiranmobile.domain.model.PedidoConfirmado
 import pe.edu.upeu.solshiranmobile.presentation.components.IconoApp
 import pe.edu.upeu.solshiranmobile.presentation.components.TipoIcono
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarritoScreen(
     estado: CarritoUiState,
     entregaVigente: Boolean,
     verificandoEstadia: Boolean,
+    verificarEstadia: () -> Unit,
     cambiarCantidad: (Long, Boolean) -> Unit,
     cambiarIndicaciones: (String) -> Unit,
     elegirPago: (MetodoPagoPresencial) -> Unit,
@@ -64,122 +69,128 @@ fun CarritoScreen(
             },
         )
     }
-    when {
-        confirmado != null -> ConfirmacionPedido(confirmado, puedeIrARestaurantes, irARestaurantes)
-        carrito == null -> Column(
-            Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            IconoApp(TipoIcono.CARRITO)
-            Text("Tu carrito está vacío", style = MaterialTheme.typography.titleLarge)
-            Text("Agrega productos de la carta de un restaurante.")
-            Button(onClick = irARestaurantes, shape = MaterialTheme.shapes.medium) {
-                Text(if (puedeIrARestaurantes) "Ver restaurantes" else "Volver al inicio")
-            }
-        }
-        else -> Column(Modifier.fillMaxSize()) {
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+    PullToRefreshBox(
+        isRefreshing = verificandoEstadia,
+        onRefresh = verificarEstadia,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        when {
+            confirmado != null -> ConfirmacionPedido(confirmado, puedeIrARestaurantes, irARestaurantes)
+            carrito == null -> Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                item { DestinoEntrega(carrito) }
-                item {
-                    val unidad = if (carrito.cantidad == 1L) "producto" else "productos"
-                    Text(
-                        "Resumen del pedido · ${carrito.cantidad} $unidad",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-                items(carrito.lineas, key = { it.idProducto }) { linea ->
-                    TarjetaLinea(
-                        linea,
-                        estado.puedeEditar,
-                        { cambiarCantidad(linea.idProducto, it) }
-                    )
-                }
-                item {
-                    OutlinedTextField(
-                        value = carrito.indicaciones,
-                        onValueChange = cambiarIndicaciones,
-                        label = { Text("Indicaciones") },
-                        placeholder = { Text("Ej. avisar al llegar a la cabaña") },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = estado.puedeEditar,
-                        maxLines = 3,
-                        supportingText = {
-                            Text("Opcional · Para todo el pedido · ${carrito.indicaciones.length}/$maxIndicacionesPedido")
-                        },
-                    )
-                }
-                item { MetodosPago(carrito.metodoPago, estado.puedeEditar, elegirPago) }
-                item { TotalesPedido(carrito.totalCentimos) }
-                if (verificandoEstadia) {
-                    item { Text("Verificando la estadía…") }
-                } else if (!entregaVigente && !puedeDescartar) {
-                    item {
-                        Text(
-                            "Para enviar el pedido, selecciona una reserva de entrega activa desde Restaurantes.",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-                if (estado.error != null) {
-                    item { Text(estado.error, color = MaterialTheme.colorScheme.error) }
-                }
-                if (puedeDescartar) {
-                    item {
-                        Text(
-                            "La reserva de entrega ya no está activa. Revisa tu historial para saber si el restaurante recibió el pedido.",
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        OutlinedButton(
-                            onClick = verPedidos,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
-                            shape = MaterialTheme.shapes.medium,
-                        ) { Text("Ver historial de pedidos") }
-                    }
-                } else if (carrito.claveSolicitud != null && !estado.enviando) {
-                    item {
-                        Text("El envío está pendiente de confirmación. Reintenta para comprobar si el restaurante lo recibió.")
-                    }
+                IconoApp(TipoIcono.CARRITO)
+                Text("Tu carrito está vacío", style = MaterialTheme.typography.titleLarge)
+                Text("Agrega productos de la carta de un restaurante.")
+                Button(onClick = irARestaurantes, shape = MaterialTheme.shapes.medium) {
+                    Text(if (puedeIrARestaurantes) "Ver restaurantes" else "Volver al inicio")
                 }
             }
-            Surface(tonalElevation = 2.dp) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+            else -> Column(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (entregaVigente && carrito.metodoPago == null) {
+                    item { DestinoEntrega(carrito) }
+                    item {
+                        val unidad = if (carrito.cantidad == 1L) "producto" else "productos"
                         Text(
-                            "Elige un método de pago para enviar el pedido.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            "Resumen del pedido · ${carrito.cantidad} $unidad",
+                            style = MaterialTheme.typography.titleMedium
                         )
                     }
-                    Button(
-                        onClick = if (puedeDescartar) ({ confirmarDescarte = true }) else enviar,
-                        enabled = puedeDescartar || (entregaVigente && carrito.metodoPago != null && !estado.enviando),
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    ) {
-                        if (estado.enviando) {
-                            CircularProgressIndicator(
-                                Modifier.size(16.dp),
-                                color = LocalContentColor.current,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(
-                            when {
-                                puedeDescartar -> "Vaciar carrito"
-                                estado.enviando -> "Enviando pedido…"
-                                carrito.claveSolicitud != null -> "Reintentar envío"
-                                else -> "Enviar pedido a mi cabaña"
-                            }
+                    items(carrito.lineas, key = { it.idProducto }) { linea ->
+                        TarjetaLinea(
+                            linea,
+                            estado.puedeEditar,
+                            { cambiarCantidad(linea.idProducto, it) }
                         )
+                    }
+                    item {
+                        OutlinedTextField(
+                            value = carrito.indicaciones,
+                            onValueChange = cambiarIndicaciones,
+                            label = { Text("Indicaciones") },
+                            placeholder = { Text("Ej. avisar al llegar a la cabaña") },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = estado.puedeEditar,
+                            maxLines = 3,
+                            supportingText = {
+                                Text("Opcional · Para todo el pedido · ${carrito.indicaciones.length}/$maxIndicacionesPedido")
+                            },
+                        )
+                    }
+                    item { MetodosPago(carrito.metodoPago, estado.puedeEditar, elegirPago) }
+                    item { TotalesPedido(carrito.totalCentimos) }
+                    if (verificandoEstadia) {
+                        item { Text("Verificando la estadía…") }
+                    } else if (!entregaVigente && !puedeDescartar) {
+                        item {
+                            Text(
+                                "Para enviar el pedido, selecciona una reserva de entrega activa desde Restaurantes.",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    if (estado.error != null) {
+                        item { Text(estado.error, color = MaterialTheme.colorScheme.error) }
+                    }
+                    if (puedeDescartar) {
+                        item {
+                            Text(
+                                "La reserva de entrega ya no está activa. Revisa tu historial para saber si el restaurante recibió el pedido.",
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            OutlinedButton(
+                                onClick = verPedidos,
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
+                                shape = MaterialTheme.shapes.medium,
+                            ) { Text("Ver historial de pedidos") }
+                        }
+                    } else if (carrito.claveSolicitud != null && !estado.enviando) {
+                        item {
+                            Text("El envío está pendiente de confirmación. Reintenta para comprobar si el restaurante lo recibió.")
+                        }
+                    }
+                }
+                Surface(tonalElevation = 2.dp) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (entregaVigente && carrito.metodoPago == null) {
+                            Text(
+                                "Elige un método de pago para enviar el pedido.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Button(
+                            onClick = if (puedeDescartar) ({ confirmarDescarte = true }) else enviar,
+                            enabled = puedeDescartar || (entregaVigente && carrito.metodoPago != null && !estado.enviando),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        ) {
+                            if (estado.enviando) {
+                                CircularProgressIndicator(
+                                    Modifier.size(16.dp),
+                                    color = LocalContentColor.current,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(
+                                when {
+                                    puedeDescartar -> "Vaciar carrito"
+                                    estado.enviando -> "Enviando pedido…"
+                                    carrito.claveSolicitud != null -> "Reintentar envío"
+                                    else -> "Enviar pedido a mi cabaña"
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -292,7 +303,7 @@ private fun ConfirmacionPedido(
     puedeIrARestaurantes: Boolean,
     irARestaurantes: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TarjetaCarrito {
             Text("Pedido enviado", style = MaterialTheme.typography.headlineSmall)
             Text(pedido.codigo, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)

@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,6 +14,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImage
 import java.util.Locale
@@ -24,10 +27,12 @@ import pe.edu.upeu.solshiranmobile.navigation.CartaDigital
 import pe.edu.upeu.solshiranmobile.presentation.carrito.AccionesCarritoCarta
 import pe.edu.upeu.solshiranmobile.presentation.carrito.ResultadoAgregar
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CartaDigitalScreen(ruta: CartaDigital, onVolver: () -> Unit, carrito: AccionesCarritoCarta) {
     val viewModel = koinViewModel<CartaDigitalViewModel>(parameters = { parametersOf(ruta) })
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.actualizarCarta() }
     val avisos = remember { SnackbarHostState() }
     val ambito = rememberCoroutineScope()
     var productoPendiente by remember { mutableStateOf<ProductoCarta?>(null) }
@@ -50,8 +55,14 @@ fun CartaDigitalScreen(ruta: CartaDigital, onVolver: () -> Unit, carrito: Accion
     }
 
     Box(Modifier.fillMaxSize()) {
-        ContenidoCarta(ruta, estado, carrito.puedeAgregar, viewModel::filtrar, viewModel::reintentar, onVolver) {
-            agregar(it)
+        PullToRefreshBox(
+            isRefreshing = estado.cargando,
+            onRefresh = viewModel::actualizarCarta,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            ContenidoCarta(ruta, estado, carrito.puedeAgregar, viewModel::filtrar, viewModel::reintentar, onVolver) {
+                agregar(it)
+            }
         }
         SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter))
     }
@@ -102,11 +113,7 @@ private fun ContenidoCarta(
             item { FiltrosCarta(estado, filtrar) }
         }
         when {
-            estado.cargando -> item {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
+            estado.cargando -> Unit
             error != null -> item {
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

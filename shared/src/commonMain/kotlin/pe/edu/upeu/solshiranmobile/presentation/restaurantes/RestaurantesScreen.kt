@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImage
 import pe.edu.upeu.solshiranmobile.domain.model.Restaurante
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = false) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -27,89 +29,95 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = estado.cargando,
+        onRefresh = { if (!estado.cargando && estado.seleccionando == null) viewModel.cargar() },
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (seleccion != null) {
-            item {
-                TarjetaRestaurante(seleccion.restaurante)
-            }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Restaurante seleccionado", style = MaterialTheme.typography.titleMedium)
-                        Text("Entrega en: " + seleccion.entrega.nombreCabana)
-                        Text("Reserva " + seleccion.entrega.codigoReserva)
-                        Text("La carta y la selección de productos estarán disponibles en la siguiente etapa.")
-                        OutlinedButton(onClick = viewModel::volver) { Text("Volver a restaurantes") }
-                    }
-                }
-            }
-        } else {
-            item {
-                Text("Elige dónde pedir y recibe tu pedido en tu cabaña.", style = MaterialTheme.typography.bodyLarge)
-                HorizontalDivider(
-                    Modifier.padding(top = 12.dp),
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                )
-            }
-            if (estado.cargando) {
-                item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-            }
-            estado.error?.let { mensaje ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (seleccion != null) {
                 item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(mensaje)
-                            OutlinedButton(onClick = { viewModel.cargar() }) { Text("Reintentar") }
+                    TarjetaRestaurante(seleccion.restaurante)
+                }
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Restaurante seleccionado", style = MaterialTheme.typography.titleMedium)
+                            Text("Entrega en: " + seleccion.entrega.nombreCabana)
+                            Text("Reserva " + seleccion.entrega.codigoReserva)
+                            Text("La carta y la selección de productos estarán disponibles en la siguiente etapa.")
+                            OutlinedButton(onClick = viewModel::volver) { Text("Volver a restaurantes") }
                         }
                     }
                 }
-            }
-            estado.inicio?.let { inicio ->
-                if (inicio.estadias.isEmpty()) {
-                    item { Text("Aún no tienes reservas activas o no se ha registrado tu check-in. Regresa a Inicio para verificar tu estadía.") }
-                } else {
+            } else {
+                item {
+                    Text("Elige dónde pedir y recibe tu pedido en tu cabaña.", style = MaterialTheme.typography.bodyLarge)
+                    HorizontalDivider(
+                        Modifier.padding(top = 12.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                    )
+                }
+                if (estado.cargando) {
+                    item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                }
+                estado.error?.let { mensaje ->
                     item {
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                        ) {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Cabaña de entrega", style = MaterialTheme.typography.titleMedium)
-                                if (inicio.estadias.size > 1) {
-                                    Text("Selecciona la cabaña antes de elegir un restaurante.")
-                                    inicio.estadias.forEach { estadia ->
-                                        OutlinedButton(onClick = { viewModel.cargar(estadia.idReserva) }, modifier = Modifier.fillMaxWidth(), enabled = estado.seleccionando == null) {
-                                            Column(Modifier.fillMaxWidth()) {
-                                                Text((if (inicio.entrega?.idReserva == estadia.idReserva) "✓ " else "") + estadia.nombreCabana)
-                                                Text("Reserva " + estadia.codigoReserva, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Text(
-                                        inicio.entrega?.nombreCabana ?: inicio.estadias.first().nombreCabana,
-                                        style = MaterialTheme.typography.titleLarge,
-                                    )
-                                    Text("Reserva " + inicio.estadias.first().codigoReserva, style = MaterialTheme.typography.bodySmall)
-                                }
+                                Text(mensaje)
+                                OutlinedButton(onClick = { viewModel.cargar() }) { Text("Reintentar") }
                             }
                         }
                     }
-                    if (inicio.entrega != null) {
-                        item { Text("Disponibles (" + inicio.restaurantes.size + ")", style = MaterialTheme.typography.titleMedium) }
-                        if (inicio.restaurantes.isEmpty()) item { Text("Por ahora no hay restaurantes disponibles.") }
-                        items(inicio.restaurantes, key = { it.idRestaurante }) { restaurante ->
-                            TarjetaRestaurante(restaurante) {
-                                Button(onClick = { viewModel.elegir(restaurante.idRestaurante) }, enabled = estado.seleccionando == null) {
-                                    if (estado.seleccionando == restaurante.idRestaurante) {
-                                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                        Spacer(Modifier.width(8.dp))
+                }
+                estado.inicio?.let { inicio ->
+                    if (inicio.estadias.isEmpty()) {
+                        item { Text("Aún no tienes reservas activas o no se ha registrado tu check-in. Regresa a Inicio para verificar tu estadía.") }
+                    } else {
+                        item {
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Cabaña de entrega", style = MaterialTheme.typography.titleMedium)
+                                    if (inicio.estadias.size > 1) {
+                                        Text("Selecciona la cabaña antes de elegir un restaurante.")
+                                        inicio.estadias.forEach { estadia ->
+                                            OutlinedButton(onClick = { viewModel.cargar(estadia.idReserva) }, modifier = Modifier.fillMaxWidth(), enabled = estado.seleccionando == null) {
+                                                Column(Modifier.fillMaxWidth()) {
+                                                    Text((if (inicio.entrega?.idReserva == estadia.idReserva) "✓ " else "") + estadia.nombreCabana)
+                                                    Text("Reserva " + estadia.codigoReserva, style = MaterialTheme.typography.bodySmall)
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Text(
+                                            inicio.entrega?.nombreCabana ?: inicio.estadias.first().nombreCabana,
+                                            style = MaterialTheme.typography.titleLarge,
+                                        )
+                                        Text("Reserva " + inicio.estadias.first().codigoReserva, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text("Ver carta")
+                                }
+                            }
+                        }
+                        if (inicio.entrega != null) {
+                            item { Text("Disponibles (" + inicio.restaurantes.size + ")", style = MaterialTheme.typography.titleMedium) }
+                            if (inicio.restaurantes.isEmpty()) item { Text("Por ahora no hay restaurantes disponibles.") }
+                            items(inicio.restaurantes, key = { it.idRestaurante }) { restaurante ->
+                                TarjetaRestaurante(restaurante) {
+                                    Button(onClick = { viewModel.elegir(restaurante.idRestaurante) }, enabled = estado.seleccionando == null) {
+                                        if (estado.seleccionando == restaurante.idRestaurante) {
+                                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                            Spacer(Modifier.width(8.dp))
+                                        }
+                                        Text("Ver carta")
+                                    }
                                 }
                             }
                         }

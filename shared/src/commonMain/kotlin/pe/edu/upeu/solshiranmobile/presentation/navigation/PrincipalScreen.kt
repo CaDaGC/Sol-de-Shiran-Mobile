@@ -192,7 +192,10 @@ fun PrincipalScreen(
             route = RUTA_PRINCIPAL,
             modifier = Modifier.fillMaxSize().padding(espacio)
         ) {
-            composable(DestinoPrincipal.INICIO.ruta) { InicioScreen(sesion, estado, inicio::verificar, { navegar(DestinoPrincipal.RESTAURANTES) }) }
+            composable(DestinoPrincipal.INICIO.ruta) {
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { inicio.verificar() }
+                InicioScreen(sesion, estado, inicio::verificar) { navegar(DestinoPrincipal.RESTAURANTES) }
+            }
             composable(DestinoPrincipal.PEDIDOS.ruta) {
                 val pedidos = koinViewModel<HistorialPedidosViewModel>(key = "pedidos-${sesion.idUsuario}-${sesion.expiraEn}")
                 HistorialPedidosScreen(pedidos) { idPedido ->
@@ -232,6 +235,7 @@ fun PrincipalScreen(
                     ))
                 }
                 composable(DestinoPrincipal.CARRITO.ruta) { entradaCarrito ->
+                    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { inicio.verificar() }
                     val padre = remember(entradaCarrito) { nav.getBackStackEntry(RUTA_PRINCIPAL) }
                     val carrito = koinViewModel<CarritoViewModel>(viewModelStoreOwner = padre)
                     val estadoCarrito by carrito.estado.collectAsStateWithLifecycle()
@@ -247,6 +251,7 @@ fun PrincipalScreen(
                         puedeIrARestaurantes = puedePedir,
                         entregaVigente = entregaVigente,
                         verificandoEstadia = estado.cargando,
+                        verificarEstadia = inicio::verificar,
                         cambiarCantidad = carrito::cambiarCantidad,
                         cambiarIndicaciones = carrito::cambiarIndicaciones,
                         elegirPago = carrito::elegirPago,
