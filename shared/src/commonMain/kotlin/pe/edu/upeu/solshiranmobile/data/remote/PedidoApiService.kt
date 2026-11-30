@@ -12,8 +12,17 @@ import io.ktor.http.contentType
 import pe.edu.upeu.solshiranmobile.data.remote.dto.CrearPedidoDto
 import pe.edu.upeu.solshiranmobile.data.remote.dto.PedidoConfirmadoDto
 import pe.edu.upeu.solshiranmobile.data.remote.dto.HistorialPedidosDto
+import pe.edu.upeu.solshiranmobile.data.remote.dto.PedidoDetalleDto
 
 class PedidoApiService(private val cliente: HttpClient, private val configuracion: ConfiguracionApi) {
+    suspend fun detalle(token: String, idPedido: Long): PedidoDetalleDto {
+        val respuesta = cliente.get(configuracion.origen + "/api/pedidos/$idPedido") {
+            bearerAuth(token)
+        }
+        respuesta.exigirExito()
+        return respuesta.body()
+    }
+
     suspend fun historial(token: String, idUsuario: Long, pagina: Int): HistorialPedidosDto {
         val respuesta = cliente.get(configuracion.origen + "/api/pedidos/usuario/$idUsuario") {
             bearerAuth(token)

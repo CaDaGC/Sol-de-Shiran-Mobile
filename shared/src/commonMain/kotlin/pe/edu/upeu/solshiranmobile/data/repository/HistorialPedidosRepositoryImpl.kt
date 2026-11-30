@@ -12,4 +12,10 @@ class HistorialPedidosRepositoryImpl(private val api: PedidoApiService) : Histor
         if (respuesta.pagina != pagina) throw ErrorAplicacion("No se pudo cargar la página solicitada. Inténtalo nuevamente.")
         respuesta.aDominio()
     }
+
+    override suspend fun detalle(sesion: Sesion, idPedido: Long): PedidoDetalle = peticionSegura {
+        val respuesta = api.detalle(sesion.token, idPedido)
+        if (respuesta.idPedido != idPedido) throw ErrorAplicacion("El detalle recibido no corresponde al pedido.")
+        respuesta.aDominio()
+    }
 }

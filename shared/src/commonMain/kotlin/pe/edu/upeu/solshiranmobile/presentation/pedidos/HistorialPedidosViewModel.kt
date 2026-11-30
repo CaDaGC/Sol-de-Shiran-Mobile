@@ -10,15 +10,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pe.edu.upeu.solshiranmobile.domain.model.ErrorAplicacion
 import pe.edu.upeu.solshiranmobile.domain.model.HistorialPedidos
+import pe.edu.upeu.solshiranmobile.domain.model.PedidoDetalle
 import pe.edu.upeu.solshiranmobile.domain.usecase.ConsultarHistorialPedidosUseCase
 
-data class HistorialPedidosUiState(val cargando: Boolean = false,
-    val historial: HistorialPedidos? = null, val error: String? = null)
+data class HistorialPedidosUiState(
+    val cargando: Boolean = false,
+    val historial: HistorialPedidos? = null,
+    val error: String? = null,
+    val pedidoAbierto: Long? = null,
+    val detalle: PedidoDetalle? = null,
+    val cargandoDetalle: Boolean = false,
+    val errorDetalle: String? = null
+)
 
 class HistorialPedidosViewModel(private val consultar: ConsultarHistorialPedidosUseCase) : ViewModel() {
     private val actual = MutableStateFlow(HistorialPedidosUiState())
     val estado = actual.asStateFlow()
     private var consulta: Job? = null
+    private var consultaDetalle: Job? = null
     private var paginaSolicitada = 0
 
     fun cargar(pagina: Int = 0) {
@@ -28,7 +37,7 @@ class HistorialPedidosViewModel(private val consultar: ConsultarHistorialPedidos
         consulta = viewModelScope.launch {
             try {
                 val historial = consultar(pagina)
-                actual.value = HistorialPedidosUiState(historial = historial)
+                actual.update { it.copy(cargando = false, historial = historial, error = null) }
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 actual.update { it.copy(cargando = false, error = (error as? ErrorAplicacion)?.mensajeUsuario
@@ -37,4 +46,32 @@ class HistorialPedidosViewModel(private val consultar: ConsultarHistorialPedidos
         }
     }
     fun reintentar() = cargar(paginaSolicitada)
+
+    fun abrirDetalle(idPedido: Long) {
+        consultaDetalle?.cancel()
+        actual.update { it.copy(pedidoAbierto = idPedido, detalle = null, errorDetalle = null) }
+        actualizarDetalle()
+    }
+
+    fun actualizarDetalle() {
+        val idPedido = actual.value.pedidoAbierto ?: return
+        consultaDetalle?.cancel()
+        actual.update { it.copy(cargandoDetalle = true, errorDetalle = null) }
+        consultaDetalle = viewModelScope.launch {
+            try {
+                val detalle = consultar.detalle(idPedido)
+                actual.update { if (it.pedidoAbierto == idPedido) it.copy(detalle = detalle, cargandoDetalle = false) else it }
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) {
+                actual.update { if (it.pedidoAbierto == idPedido) it.copy(cargandoDetalle = false,
+                    errorDetalle = (error as? ErrorAplicacion)?.mensajeUsuario
+                        ?: "No se pudo cargar el pedido. Inténtalo nuevamente.") else it }
+            }
+        }
+    }
+
+    fun cerrarDetalle() {
+        consultaDetalle?.cancel()
+        actual.update { it.copy(pedidoAbierto = null, detalle = null, cargandoDetalle = false, errorDetalle = null) }
+    }
 }
