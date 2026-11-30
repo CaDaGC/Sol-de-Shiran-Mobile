@@ -29,6 +29,8 @@ import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioScreen
 import pe.edu.upeu.solshiranmobile.presentation.inicio.InicioViewModel
 import pe.edu.upeu.solshiranmobile.presentation.pedidos.HistorialPedidosScreen
 import pe.edu.upeu.solshiranmobile.presentation.pedidos.HistorialPedidosViewModel
+import pe.edu.upeu.solshiranmobile.presentation.perfil.PerfilScreen
+import pe.edu.upeu.solshiranmobile.presentation.perfil.PerfilViewModel
 
 private const val RUTA_PRINCIPAL = "principal"
 
@@ -116,6 +118,10 @@ fun PrincipalScreen(
                 val pedidos = koinViewModel<HistorialPedidosViewModel>(key = "pedidos-${sesion.idUsuario}-${sesion.expiraEn}")
                 HistorialPedidosScreen(pedidos)
             }
+            composable(DestinoPrincipal.PERFIL.ruta) {
+                val perfil = koinViewModel<PerfilViewModel>(key = "perfil-${sesion.idUsuario}-${sesion.expiraEn}")
+                PerfilScreen(perfil)
+            }
             composable(DestinoPrincipal.RESTAURANTES.ruta) {
                 RestaurantesScreen(restaurantes, abrirCarta = pantallaCarta != null)
             }
@@ -165,6 +171,7 @@ fun PrincipalScreen(
             }
             DestinoPrincipal.entries.filter {
                 it != DestinoPrincipal.INICIO && it != DestinoPrincipal.RESTAURANTES && it != DestinoPrincipal.PEDIDOS &&
+                    it != DestinoPrincipal.PERFIL &&
                     (it != DestinoPrincipal.CARRITO || pantallaCarta == null)
             }.forEach { destino ->
                 composable(destino.ruta) { SeccionPendienteScreen(destino, sesion, { navegar(DestinoPrincipal.INICIO) }, { confirmarSalida = true }) }

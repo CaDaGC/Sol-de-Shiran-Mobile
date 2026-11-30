@@ -1,0 +1,80 @@
+package pe.edu.upeu.solshiranmobile.presentation.perfil
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import pe.edu.upeu.solshiranmobile.domain.model.DatosPersonales
+
+@Composable
+fun PerfilScreen(modelo: PerfilViewModel) {
+    val estado by modelo.estado.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { modelo.cargar() }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Mi perfil", style = MaterialTheme.typography.headlineSmall)
+        if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
+        estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        estado.aviso?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        val perfil = estado.borrador ?: estado.perfil
+        if (perfil == null) {
+            if (!estado.cargando) Button(onClick = modelo::cargar) { Text("Reintentar") }
+        } else if (estado.borrador == null) {
+            DatoPerfil("Usuario", perfil.usuario)
+            DatoPerfil("Correo", perfil.email)
+            perfil.persona?.let { persona ->
+                DatoPerfil("Nombres", persona.nombres)
+                DatoPerfil("Apellidos", persona.apellidos)
+                DatoPerfil("Documento", "${persona.tipoDocumento} ${persona.numeroDocumento}")
+                DatoPerfil("Teléfono", persona.telefono)
+                DatoPerfil("Dirección", persona.direccion)
+            }
+            Button(onClick = modelo::editar) { Text("Editar perfil") }
+        } else {
+            CampoPerfil("Usuario", perfil.usuario) { valor -> modelo.cambiar { it.copy(usuario = valor) } }
+            CampoPerfil("Correo", perfil.email) { valor -> modelo.cambiar { it.copy(email = valor) } }
+            perfil.persona?.let { persona ->
+                CampoPersona("Nombres", persona.nombres, modelo) { copy(nombres = it) }
+                CampoPersona("Apellidos", persona.apellidos, modelo) { copy(apellidos = it) }
+                CampoPersona("Tipo de documento", persona.tipoDocumento, modelo) { copy(tipoDocumento = it) }
+                CampoPersona("Número de documento", persona.numeroDocumento, modelo) { copy(numeroDocumento = it) }
+                CampoPersona("Teléfono", persona.telefono, modelo) { copy(telefono = it) }
+                CampoPersona("Dirección", persona.direccion, modelo) { copy(direccion = it) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = modelo::guardar, enabled = !estado.guardando) { Text("Guardar") }
+                OutlinedButton(onClick = modelo::cancelar, enabled = !estado.guardando) { Text("Cancelar") }
+            }
+            if (estado.guardando) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun DatoPerfil(etiqueta: String, valor: String) {
+    Column {
+        Text(etiqueta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(valor, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun CampoPerfil(etiqueta: String, valor: String, cambiar: (String) -> Unit) {
+    OutlinedTextField(value = valor, onValueChange = cambiar, label = { Text(etiqueta) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true)
+}
+
+@Composable
+private fun CampoPersona(etiqueta: String, valor: String, modelo: PerfilViewModel,
+                         actualizar: DatosPersonales.(String) -> DatosPersonales) {
+    CampoPerfil(etiqueta, valor) { texto ->
+        modelo.cambiar { perfil -> perfil.copy(persona = perfil.persona?.actualizar(texto)) }
+    }
+}
