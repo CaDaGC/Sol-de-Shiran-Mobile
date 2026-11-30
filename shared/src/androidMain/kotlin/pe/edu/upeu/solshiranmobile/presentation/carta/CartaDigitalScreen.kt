@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,12 +20,9 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import pe.edu.upeu.solshiranmobile.domain.model.ProductoCarta
-import pe.edu.upeu.solshiranmobile.domain.model.TipoCarta
 import pe.edu.upeu.solshiranmobile.navigation.CartaDigital
 import pe.edu.upeu.solshiranmobile.presentation.carrito.AccionesCarritoCarta
 import pe.edu.upeu.solshiranmobile.presentation.carrito.ResultadoAgregar
-import pe.edu.upeu.solshiranmobile.presentation.components.IconoApp
-import pe.edu.upeu.solshiranmobile.presentation.components.TipoIcono
 
 @Composable
 fun CartaDigitalScreen(ruta: CartaDigital, onVolver: () -> Unit, carrito: AccionesCarritoCarta) {
@@ -53,23 +49,11 @@ fun CartaDigitalScreen(ruta: CartaDigital, onVolver: () -> Unit, carrito: Accion
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) {
-            ContenidoCarta(ruta, estado, carrito.puedeAgregar, viewModel::filtrar, viewModel::reintentar, onVolver) {
-                agregar(it)
-            }
-            SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter))
+    Box(Modifier.fillMaxSize()) {
+        ContenidoCarta(ruta, estado, carrito.puedeAgregar, viewModel::filtrar, viewModel::reintentar, onVolver) {
+            agregar(it)
         }
-        Surface(tonalElevation = 2.dp) {
-            Button(
-                onClick = carrito.abrir,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                IconoApp(TipoIcono.CARRITO)
-                Spacer(Modifier.width(8.dp))
-                Text(if (carrito.cantidad > 0) "Ver carrito (${carrito.cantidad})" else "Ver carrito")
-            }
-        }
+        SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter))
     }
     productoPendiente?.let { producto ->
         AlertDialog(
@@ -77,12 +61,12 @@ fun CartaDigitalScreen(ruta: CartaDigital, onVolver: () -> Unit, carrito: Accion
             title = { Text("¿Reemplazar carrito?") },
             text = { Text("Tu carrito tiene productos de otro restaurante o reserva. Si continúas, se quitarán esos productos.") },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     productoPendiente = null
                     agregar(producto, reemplazar = true)
                 }) { Text("Reemplazar") }
             },
-            dismissButton = { TextButton(onClick = { productoPendiente = null }) { Text("Cancelar") } }
+            dismissButton = { OutlinedButton(onClick = { productoPendiente = null }) { Text("Cancelar") } }
         )
     }
 }
@@ -92,7 +76,7 @@ private fun ContenidoCarta(
     ruta: CartaDigital,
     estado: CartaDigitalUiState,
     puedeAgregar: Boolean,
-    filtrar: (Long?, TipoCarta?) -> Unit,
+    filtrar: (Long?) -> Unit,
     reintentar: () -> Unit,
     onVolver: () -> Unit,
     onAgregar: (ProductoCarta) -> Unit
@@ -107,7 +91,11 @@ private fun ContenidoCarta(
             Text(
                 ruta.nombreRestaurante,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.headlineSmall
+                style = MaterialTheme.typography.headlineLarge
+            )
+            HorizontalDivider(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
             )
         }
         if (estado.categorias.isNotEmpty()) {
@@ -142,10 +130,10 @@ private fun ContenidoCarta(
             }
             estado.productos.isEmpty() -> item {
                 Text(
-                    if (estado.idCategoria == null && estado.tipo == null) {
+                    if (estado.idCategoria == null) {
                         "Este restaurante aún no tiene productos en su carta."
                     } else {
-                        "No hay productos para los filtros seleccionados."
+                        "No hay productos en esta categoría."
                     },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -158,68 +146,49 @@ private fun ContenidoCarta(
 }
 
 @Composable
-private fun FiltrosCarta(
-    estado: CartaDigitalUiState,
-    filtrar: (Long?, TipoCarta?) -> Unit
-) {
-    val categorias = estado.categorias.filter { estado.tipo == null || it.tipo == estado.tipo }
-    Column {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                FilterChip(
-                    selected = estado.tipo == null,
-                    onClick = { filtrar(estado.idCategoria, null) },
-                    label = { Text("Todos los tipos") }
-                )
-            }
-            items(TipoCarta.entries, key = { it.name }) { tipo ->
-                FilterChip(
-                    selected = estado.tipo == tipo,
-                    onClick = {
-                        val categoria = estado.categorias.firstOrNull { it.id == estado.idCategoria && it.tipo == tipo }
-                        filtrar(categoria?.id, tipo)
-                    },
-                    label = { Text(if (tipo == TipoCarta.COMIDA) "Comidas" else "Bebidas") }
-                )
-            }
+private fun FiltrosCarta(estado: CartaDigitalUiState, filtrar: (Long?) -> Unit) {
+    val paleta = MaterialTheme.colorScheme
+    val colores = FilterChipDefaults.filterChipColors(
+        labelColor = paleta.onSurface,
+        selectedContainerColor = paleta.secondaryContainer,
+        selectedLabelColor = paleta.onSurface,
+    )
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            FilterChip(
+                selected = estado.idCategoria == null,
+                onClick = { filtrar(null) },
+                label = { Text("Todas las categorías") },
+                colors = colores,
+            )
         }
-        if (categorias.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = estado.idCategoria == null,
-                        onClick = { filtrar(null, estado.tipo) },
-                        label = { Text("Todas las categorías") }
-                    )
-                }
-                items(categorias, key = { it.id }) { categoria ->
-                    FilterChip(
-                        selected = estado.idCategoria == categoria.id,
-                        onClick = { filtrar(categoria.id, estado.tipo) },
-                        label = { Text(categoria.nombre) }
-                    )
-                }
-            }
+        items(estado.categorias, key = { it.id }) { categoria ->
+            FilterChip(
+                selected = estado.idCategoria == categoria.id,
+                onClick = { filtrar(categoria.id) },
+                label = { Text(categoria.nombre) },
+                colors = colores,
+            )
         }
     }
 }
 
 @Composable
 private fun TarjetaProductoCarta(producto: ProductoCarta, puedeAgregar: Boolean, onAgregar: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             producto.imagenUrl?.let { imagen ->
                 SubcomposeAsyncImage(
                     model = imagen,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(88.dp).clip(RoundedCornerShape(10.dp)),
+                    modifier = Modifier.size(92.dp).clip(MaterialTheme.shapes.small),
                     error = {
                         Box(
                             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
@@ -231,7 +200,7 @@ private fun TarjetaProductoCarta(producto: ProductoCarta, puedeAgregar: Boolean,
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(producto.nombre, style = MaterialTheme.typography.titleMedium)
+                Text(producto.nombre, style = MaterialTheme.typography.titleLarge)
                 producto.descripcion?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -239,14 +208,28 @@ private fun TarjetaProductoCarta(producto: ProductoCarta, puedeAgregar: Boolean,
                     String.format(Locale.forLanguageTag("es-PE"), "S/ %.2f", producto.precio),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
                 if (!producto.disponible) {
                     Text("Agotado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                 } else {
-                    TextButton(onClick = onAgregar, enabled = puedeAgregar) { Text("Agregar al carrito") }
+                    FilledTonalButton(
+                        onClick = onAgregar,
+                        enabled = puedeAgregar,
+                        shape = MaterialTheme.shapes.small,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    ) { Text("Agregar al carrito") }
                 }
             }
         }
+        HorizontalDivider(
+            Modifier.padding(top = 8.dp),
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.40f),
+        )
     }
 }

@@ -35,7 +35,8 @@ data class Carrito(
     val entrega: EntregaPedido,
     val lineas: List<LineaCarrito>,
     val metodoPago: MetodoPagoPresencial? = null,
-    val claveSolicitud: String? = null
+    val claveSolicitud: String? = null,
+    val indicaciones: String = ""
 ) {
     val cantidad: Long get() = lineas.sumOf { it.cantidad.toLong() }
     val totalCentimos: Long get() = lineas.sumOf { it.subtotalCentimos }
@@ -52,7 +53,8 @@ data class PedidoConfirmado(
 )
 
 internal const val MAX_LINEAS_PEDIDO = 100
-internal const val MAX_OBSERVACIONES_PEDIDO = 255
+internal const val PREFIJO_INDICACIONES_PEDIDO = "Indicaciones del pedido: "
+internal val maxIndicacionesPedido = 255 - PREFIJO_INDICACIONES_PEDIDO.length
 internal const val MAX_TOTAL_PEDIDO_CENTIMOS = 9_999_999_999L
 
 internal fun Double.enCentimos(): Long = (this * 100).roundToLong()

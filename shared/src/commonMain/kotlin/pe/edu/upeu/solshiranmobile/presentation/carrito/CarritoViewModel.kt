@@ -16,7 +16,7 @@ import pe.edu.upeu.solshiranmobile.domain.model.EntregaPedido
 import pe.edu.upeu.solshiranmobile.domain.model.ErrorAplicacion
 import pe.edu.upeu.solshiranmobile.domain.model.LineaCarrito
 import pe.edu.upeu.solshiranmobile.domain.model.MAX_LINEAS_PEDIDO
-import pe.edu.upeu.solshiranmobile.domain.model.MAX_OBSERVACIONES_PEDIDO
+import pe.edu.upeu.solshiranmobile.domain.model.maxIndicacionesPedido
 import pe.edu.upeu.solshiranmobile.domain.model.MAX_TOTAL_PEDIDO_CENTIMOS
 import pe.edu.upeu.solshiranmobile.domain.model.MetodoPagoPresencial
 import pe.edu.upeu.solshiranmobile.domain.model.PedidoConfirmado
@@ -105,17 +105,23 @@ class CarritoViewModel(
         }
     }
 
-    fun cambiarObservaciones(idProducto: Long, observaciones: String) {
+    fun cambiarIndicaciones(indicaciones: String) {
         editar { carrito ->
-            carrito.copy(lineas = carrito.lineas.map {
-                if (it.idProducto == idProducto) {
-                    it.copy(observaciones = observaciones.take(MAX_OBSERVACIONES_PEDIDO))
-                } else it
-            })
+            carrito.copy(
+                indicaciones = indicaciones.take(maxIndicacionesPedido),
+                lineas = carrito.lineas.map { it.copy(observaciones = "") },
+            )
         }
     }
 
     fun elegirPago(metodo: MetodoPagoPresencial) = editar { it.copy(metodoPago = metodo) }
+
+    fun descartarPendiente(reservaNoVigente: Boolean) {
+        val estado = actual.value
+        if (reservaNoVigente && !estado.enviando && estado.carrito?.claveSolicitud != null) {
+            actualizar(CarritoUiState())
+        }
+    }
 
     fun cerrarConfirmacion() {
         if (actual.value.confirmado != null) actualizar(CarritoUiState())
@@ -164,8 +170,6 @@ class CarritoViewModel(
 }
 
 data class AccionesCarritoCarta(
-    val cantidad: Long,
     val puedeAgregar: Boolean,
-    val agregar: (ProductoCarta, Boolean) -> ResultadoAgregar,
-    val abrir: () -> Unit
+    val agregar: (ProductoCarta, Boolean) -> ResultadoAgregar
 )

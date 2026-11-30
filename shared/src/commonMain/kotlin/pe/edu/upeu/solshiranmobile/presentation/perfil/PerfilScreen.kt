@@ -23,7 +23,7 @@ import pe.edu.upeu.solshiranmobile.domain.model.DatosPersonales
 import pe.edu.upeu.solshiranmobile.domain.model.PerfilHuesped
 
 @Composable
-fun PerfilScreen(modelo: PerfilViewModel) {
+fun PerfilScreen(modelo: PerfilViewModel, cerrando: Boolean, cerrarSesion: () -> Unit) {
     val estado by modelo.estado.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { modelo.cargar() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -82,6 +82,14 @@ fun PerfilScreen(modelo: PerfilViewModel) {
             }
             if (estado.guardando) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        OutlinedButton(
+            onClick = cerrarSesion,
+            enabled = !cerrando && !estado.guardando,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.medium,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) { Text(if (cerrando) "Cerrando sesión…" else "Cerrar sesión") }
     }
 }
 

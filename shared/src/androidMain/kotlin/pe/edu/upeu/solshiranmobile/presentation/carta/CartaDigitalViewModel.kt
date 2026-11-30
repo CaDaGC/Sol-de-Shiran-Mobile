@@ -13,7 +13,6 @@ import pe.edu.upeu.solshiranmobile.data.repository.CartaDigitalRepository
 import pe.edu.upeu.solshiranmobile.domain.model.CategoriaCarta
 import pe.edu.upeu.solshiranmobile.domain.model.ErrorAplicacion
 import pe.edu.upeu.solshiranmobile.domain.model.ProductoCarta
-import pe.edu.upeu.solshiranmobile.domain.model.TipoCarta
 import pe.edu.upeu.solshiranmobile.domain.repository.AuthRepository
 import pe.edu.upeu.solshiranmobile.domain.usecase.conSesionCliente
 import pe.edu.upeu.solshiranmobile.navigation.CartaDigital
@@ -22,7 +21,6 @@ data class CartaDigitalUiState(
     val categorias: List<CategoriaCarta> = emptyList(),
     val productos: List<ProductoCarta> = emptyList(),
     val idCategoria: Long? = null,
-    val tipo: TipoCarta? = null,
     val cargando: Boolean = true,
     val error: ErrorAplicacion? = null
 )
@@ -38,26 +36,25 @@ class CartaDigitalViewModel(
     private var categoriasCargadas = false
 
     init {
-        cargar(null, null)
+        cargar(null)
     }
 
-    fun filtrar(idCategoria: Long?, tipo: TipoCarta?) {
+    fun filtrar(idCategoria: Long?) {
         val filtro = actual.value
-        if (filtro.idCategoria == idCategoria && filtro.tipo == tipo) return
-        cargar(idCategoria, tipo)
+        if (filtro.idCategoria == idCategoria) return
+        cargar(idCategoria)
     }
 
     fun reintentar() {
         val filtro = actual.value
-        cargar(filtro.idCategoria, filtro.tipo)
+        cargar(filtro.idCategoria)
     }
 
-    private fun cargar(idCategoria: Long?, tipo: TipoCarta?) {
+    private fun cargar(idCategoria: Long?) {
         consulta?.cancel()
         actual.update {
             it.copy(
                 idCategoria = idCategoria,
-                tipo = tipo,
                 productos = emptyList(),
                 cargando = true,
                 error = null
@@ -72,7 +69,7 @@ class CartaDigitalViewModel(
                         categoriasCargadas = true
                         actual.update { it.copy(categorias = categorias) }
                     }
-                    carta.productos(sesion, ruta.idRestaurante, ruta.idReserva, idCategoria, tipo)
+                    carta.productos(sesion, ruta.idRestaurante, ruta.idReserva, idCategoria, null)
                 }
                 ensureActive()
                 actual.update { it.copy(productos = productos, cargando = false) }

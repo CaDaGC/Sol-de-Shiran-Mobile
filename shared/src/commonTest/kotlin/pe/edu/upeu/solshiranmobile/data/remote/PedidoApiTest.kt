@@ -39,7 +39,7 @@ class PedidoApiTest {
                           "idReserva":4,
                           "metodoPagoPresencial":"YAPE_PLIN",
                           "detalles":[
-                            {"idProducto":9,"cantidad":2,"observaciones":"Sin ají"},
+                            {"idProducto":9,"cantidad":2,"observaciones":"Indicaciones del pedido: Avisar al llegar"},
                             {"idProducto":10,"cantidad":1,"observaciones":null}
                           ]
                         }
@@ -59,11 +59,12 @@ class PedidoApiTest {
                 val carrito = Carrito(
                     EntregaPedido(3, "El Campestre", 4, "Cabaña Verano"),
                     listOf(
-                        LineaCarrito(9, "Trucha", null, 3500, null, 2, " Sin ají "),
+                        LineaCarrito(9, "Trucha", null, 3500, null, 2),
                         LineaCarrito(10, "Jugo", null, 600, null, observaciones = " ")
                     ),
                     MetodoPagoPresencial.YAPE_PLIN,
-                    clave
+                    clave,
+                    indicaciones = " Avisar al llegar "
                 )
                 val pedido = repo.crear(sesionPrueba(), carrito)
                 assertEquals("PED00020", pedido.codigo)

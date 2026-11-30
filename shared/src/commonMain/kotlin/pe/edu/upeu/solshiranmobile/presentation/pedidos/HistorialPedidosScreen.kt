@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,18 +17,39 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pe.edu.upeu.solshiranmobile.domain.model.PedidoResumen
+import pe.edu.upeu.solshiranmobile.domain.model.PREFIJO_INDICACIONES_PEDIDO
 import pe.edu.upeu.solshiranmobile.domain.model.PedidoDetalle
 import pe.edu.upeu.solshiranmobile.presentation.components.IconoApp
 import pe.edu.upeu.solshiranmobile.presentation.components.TipoIcono
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistorialPedidosScreen(modelo: HistorialPedidosViewModel) {
+fun HistorialPedidosScreen(modelo: HistorialPedidosViewModel, abrirDetalle: (Long) -> Unit) {
     val estado by modelo.estado.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { modelo.cargar() }
-    if (estado.pedidoAbierto != null) {
-        DetallePedidoContenido(estado, modelo::cerrarDetalle, modelo::actualizarDetalle)
-    } else {
-        HistorialPedidosContenido(estado, modelo::cargar, modelo::reintentar, modelo::abrirDetalle)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { modelo.reintentar() }
+    PullToRefreshBox(
+        isRefreshing = estado.cargando,
+        onRefresh = { if (!estado.cargando) modelo.reintentar() },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        HistorialPedidosContenido(estado, modelo::cargar, modelo::reintentar, abrirDetalle)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetallePedidoScreen(modelo: HistorialPedidosViewModel, idPedido: Long) {
+    val estado by modelo.estado.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (modelo.estado.value.pedidoAbierto == idPedido) modelo.actualizarDetalle()
+        else modelo.abrirDetalle(idPedido)
+    }
+    PullToRefreshBox(
+        isRefreshing = estado.cargandoDetalle,
+        onRefresh = { if (!estado.cargandoDetalle) modelo.actualizarDetalle() },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        DetallePedidoContenido(estado, modelo::actualizarDetalle)
     }
 }
 
@@ -38,19 +60,13 @@ internal fun HistorialPedidosContenido(estado: HistorialPedidosUiState, cargar: 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tu historial", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    Text(historial?.let { "${it.totalElementos} pedidos realizados" } ?: "Tus pedidos en un solo lugar",
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Tu historial", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                historial?.let {
+                    Text("${it.totalElementos} pedidos realizados",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { cargar(0) }, enabled = !estado.cargando) { Text("Actualizar") }
             }
-        }
-        if (estado.cargando) item {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text("Consultando tus pedidos…", style = MaterialTheme.typography.bodySmall)
         }
         estado.error?.let { error -> item {
             Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp)) {
@@ -58,7 +74,7 @@ internal fun HistorialPedidosContenido(estado: HistorialPedidosUiState, cargar: 
                     Text(error)
                     if (historial != null) Text("Se conserva la última consulta. Reintenta para confirmar los datos actuales.",
                         style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = reintentar, enabled = !estado.cargando) { Text("Reintentar") }
+                    OutlinedButton(onClick = reintentar, enabled = !estado.cargando) { Text("Reintentar") }
                 }
             }
         } }
@@ -77,9 +93,9 @@ internal fun HistorialPedidosContenido(estado: HistorialPedidosUiState, cargar: 
         if (historial != null && historial.totalPaginas > 1) item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { cargar(historial.pagina - 1) }, enabled = !estado.cargando && !historial.primera) { Text("Anterior") }
+                OutlinedButton(onClick = { cargar(historial.pagina - 1) }, enabled = !estado.cargando && !historial.primera) { Text("Anterior") }
                 Text("${historial.pagina + 1} / ${historial.totalPaginas}", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { cargar(historial.pagina + 1) }, enabled = !estado.cargando && !historial.ultima) { Text("Siguiente") }
+                OutlinedButton(onClick = { cargar(historial.pagina + 1) }, enabled = !estado.cargando && !historial.ultima) { Text("Siguiente") }
             }
         }
     }
@@ -88,7 +104,7 @@ internal fun HistorialPedidosContenido(estado: HistorialPedidosUiState, cargar: 
 @Composable
 private fun ResumenPedidoCard(pedido: PedidoResumen, abrir: () -> Unit) {
     val colores = MaterialTheme.colorScheme
-    OutlinedCard(onClick = abrir, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+    OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, colores.outlineVariant),
         colors = CardDefaults.outlinedCardColors(containerColor = colores.surfaceContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -116,28 +132,23 @@ private fun ResumenPedidoCard(pedido: PedidoResumen, abrir: () -> Unit) {
                 Text(montoPedido(pedido.totalCentimos),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colores.primary)
             }
-            Text("Toca para ver el detalle y seguimiento", style = MaterialTheme.typography.labelSmall,
-                color = colores.primary)
+            OutlinedButton(
+                onClick = abrir,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+            ) { Text("Ver detalle del pedido") }
         }
     }
 }
 
 @Composable
-private fun DetallePedidoContenido(estado: HistorialPedidosUiState, volver: () -> Unit, actualizar: () -> Unit) {
+private fun DetallePedidoContenido(estado: HistorialPedidosUiState, actualizar: () -> Unit) {
     val pedido = estado.detalle
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = volver) { Text("‹ Volver a mis pedidos") }
-                TextButton(onClick = actualizar, enabled = !estado.cargandoDetalle) { Text("Actualizar") }
-            }
-        }
-        if (estado.cargandoDetalle) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         estado.errorDetalle?.let { error -> item {
             Text(error, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = actualizar, enabled = !estado.cargandoDetalle) { Text("Reintentar") }
+            OutlinedButton(onClick = actualizar, enabled = !estado.cargandoDetalle) { Text("Reintentar") }
         } }
         if (pedido != null) {
             item {
@@ -161,10 +172,19 @@ private fun DetallePedidoContenido(estado: HistorialPedidosUiState, volver: () -
                                 Text("${linea.cantidad} × ${linea.nombre}", modifier = Modifier.weight(1f))
                                 Text(montoPedido(linea.subtotalCentimos))
                             }
-                            linea.observaciones?.takeIf { it.isNotBlank() }?.let {
+                            linea.observaciones?.takeIf { it.isNotBlank() && !it.startsWith(PREFIJO_INDICACIONES_PEDIDO) }?.let {
                                 Text("Nota: $it", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                        }
+                        val indicaciones = pedido.lineas.firstNotNullOfOrNull { linea ->
+                            linea.observaciones?.takeIf { it.startsWith(PREFIJO_INDICACIONES_PEDIDO) }
+                                ?.removePrefix(PREFIJO_INDICACIONES_PEDIDO)
+                        }
+                        if (!indicaciones.isNullOrBlank()) {
+                            HorizontalDivider()
+                            Text("Indicaciones", style = MaterialTheme.typography.titleSmall)
+                            Text(indicaciones, style = MaterialTheme.typography.bodyMedium)
                         }
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

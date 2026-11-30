@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 enum class TipoIcono { INICIO, RESTAURANTES, CARRITO, PEDIDOS, PERFIL, VOLVER, OJO, OJO_OCULTO }
 
 @Composable
-fun IconoApp(tipo: TipoIcono, descripcion: String? = null) {
+fun IconoApp(tipo: TipoIcono, descripcion: String? = null, modifier: Modifier = Modifier) {
     val color = LocalContentColor.current
     val trazado = remember(tipo) {
         val datos = when (tipo) {
@@ -31,7 +31,7 @@ fun IconoApp(tipo: TipoIcono, descripcion: String? = null) {
         }
         PathParser().parsePathString(datos).toPath()
     }
-    Canvas(Modifier.size(24.dp).semantics { if (descripcion != null) contentDescription = descripcion }) {
+    Canvas(modifier.size(24.dp).semantics { if (descripcion != null) contentDescription = descripcion }) {
         scale(size.width / 24f, size.height / 24f, Offset.Zero) { drawPath(trazado, color) }
     }
 }

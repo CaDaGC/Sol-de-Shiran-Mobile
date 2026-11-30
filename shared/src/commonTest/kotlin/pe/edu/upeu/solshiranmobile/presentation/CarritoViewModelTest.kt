@@ -31,8 +31,8 @@ class CarritoViewModelTest {
         assertEquals(ResultadoAgregar.NO_DISPONIBLE, vm.agregar(entrega, trucha.copy(disponible = false)))
         assertEquals(ResultadoAgregar.AGREGADO, vm.agregar(entrega, trucha))
         assertEquals(ResultadoAgregar.AGREGADO, vm.agregar(entrega, trucha))
-        vm.cambiarObservaciones(trucha.id, "a".repeat(256))
-        assertEquals(255, vm.estado.value.carrito?.lineas?.single()?.observaciones?.length)
+        vm.cambiarIndicaciones("a".repeat(256))
+        assertEquals(230, vm.estado.value.carrito?.indicaciones?.length)
         assertEquals(7190L, vm.estado.value.carrito?.totalCentimos)
         assertEquals(20, vm.estado.value.carrito?.tiempoPreparacionMin)
 
@@ -112,12 +112,44 @@ class CarritoViewModelTest {
             runCurrent()
             assertTrue(vm.estado.value.puedeEditar)
             assertEquals("Actualiza el pedido.", vm.estado.value.error)
-            vm.cambiarObservaciones(trucha.id, "Con limón")
+            vm.cambiarIndicaciones("Avisar al llegar")
             vm.enviar(entregaVigente = true)
             runCurrent()
             assertNotEquals(repo.solicitudes[0].claveSolicitud, repo.solicitudes[1].claveSolicitud)
-            assertEquals("Con limón", repo.solicitudes[1].lineas.single().observaciones)
+            assertEquals("Avisar al llegar", repo.solicitudes[1].indicaciones)
             assertEquals(confirmado, vm.estado.value.confirmado)
+        } finally {
+            almacen.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun permiteVaciarUnEnvioPendienteSoloCuandoLaReservaYaNoEstaVigente() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val almacen = ViewModelStore()
+        try {
+            val auth = FakeAuthRepository().apply { guardarSesion(sesionPrueba()) }
+            val respuesta = CompletableDeferred<PedidoConfirmado>()
+            val repo = RepositorioPrueba { respuesta.await() }
+            val vm = CarritoViewModel(SavedStateHandle(), EnviarPedidoUseCase(auth, repo))
+            almacen.put("carrito", vm)
+            vm.agregar(entrega, trucha)
+            vm.elegirPago(MetodoPagoPresencial.EFECTIVO)
+            vm.enviar(entregaVigente = true)
+            runCurrent()
+
+            vm.descartarPendiente(reservaNoVigente = true)
+            assertTrue(vm.estado.value.enviando)
+            respuesta.completeExceptionally(ErrorAplicacion("Se perdió la conexión."))
+            runCurrent()
+
+            vm.descartarPendiente(reservaNoVigente = false)
+            assertNotNull(vm.estado.value.carrito?.claveSolicitud)
+            vm.descartarPendiente(reservaNoVigente = true)
+            assertNull(vm.estado.value.carrito)
+            assertEquals(ResultadoAgregar.AGREGADO, vm.agregar(entrega.copy(idReserva = 8), trucha))
+            assertEquals(1, repo.solicitudes.size)
         } finally {
             almacen.clear()
             Dispatchers.resetMain()

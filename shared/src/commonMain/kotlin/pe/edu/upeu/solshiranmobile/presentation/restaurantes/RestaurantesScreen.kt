@@ -1,5 +1,6 @@
 package pe.edu.upeu.solshiranmobile.presentation.restaurantes
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,10 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,7 +29,7 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (seleccion != null) {
@@ -50,8 +49,11 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
             }
         } else {
             item {
-                Text("Restaurantes disponibles", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text("Elige dónde pedir y recibe tu pedido en tu cabaña.", style = MaterialTheme.typography.bodyMedium)
+                Text("Elige dónde pedir y recibe tu pedido en tu cabaña.", style = MaterialTheme.typography.bodyLarge)
+                HorizontalDivider(
+                    Modifier.padding(top = 12.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                )
             }
             if (estado.cargando) {
                 item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -61,7 +63,7 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(mensaje)
-                            TextButton(onClick = { viewModel.cargar() }) { Text("Reintentar") }
+                            OutlinedButton(onClick = { viewModel.cargar() }) { Text("Reintentar") }
                         }
                     }
                 }
@@ -71,7 +73,10 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
                     item { Text("Aún no tienes reservas activas o no se ha registrado tu check-in. Regresa a Inicio para verificar tu estadía.") }
                 } else {
                     item {
-                        Card(Modifier.fillMaxWidth()) {
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                        ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Cabaña de entrega", style = MaterialTheme.typography.titleMedium)
                                 if (inicio.estadias.size > 1) {
@@ -85,7 +90,10 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
                                         }
                                     }
                                 } else {
-                                    Text(inicio.entrega?.nombreCabana ?: inicio.estadias.first().nombreCabana)
+                                    Text(
+                                        inicio.entrega?.nombreCabana ?: inicio.estadias.first().nombreCabana,
+                                        style = MaterialTheme.typography.titleLarge,
+                                    )
                                     Text("Reserva " + inicio.estadias.first().codigoReserva, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
@@ -114,24 +122,30 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
 
 @Composable
 private fun TarjetaRestaurante(restaurante: Restaurante, accion: (@Composable () -> Unit)? = null) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+    ) {
         SubcomposeAsyncImage(
             model = restaurante.imagenUrl,
             contentDescription = "Fotografía de " + restaurante.nombre,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1.85f),
             loading = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) } },
             error = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { Text("Imagen no disponible") } },
         )
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(restaurante.nombre, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(restaurante.nombre, style = MaterialTheme.typography.headlineSmall)
             restaurante.especialidad?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             restaurante.horarioAtencion?.takeIf { it.isNotBlank() }?.let {
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(8.dp)) {
                     Text("Horario: 8 a. m. a 10 p. m.", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Entrega en tu cabaña", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 accion?.invoke()
             }

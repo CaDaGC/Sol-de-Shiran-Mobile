@@ -5,6 +5,7 @@ import pe.edu.upeu.solshiranmobile.data.remote.dto.CrearPedidoDto
 import pe.edu.upeu.solshiranmobile.data.remote.dto.DetallePedidoDto
 import pe.edu.upeu.solshiranmobile.data.remote.peticionSegura
 import pe.edu.upeu.solshiranmobile.domain.model.Carrito
+import pe.edu.upeu.solshiranmobile.domain.model.PREFIJO_INDICACIONES_PEDIDO
 import pe.edu.upeu.solshiranmobile.domain.model.PedidoConfirmado
 import pe.edu.upeu.solshiranmobile.domain.model.Sesion
 import pe.edu.upeu.solshiranmobile.domain.model.enCentimos
@@ -19,8 +20,15 @@ class PedidoRepositoryImpl(private val api: PedidoApiService) : PedidoRepository
                 idRestaurante = carrito.entrega.idRestaurante,
                 idReserva = carrito.entrega.idReserva,
                 metodoPagoPresencial = checkNotNull(carrito.metodoPago).name,
-                detalles = carrito.lineas.map {
-                    DetallePedidoDto(it.idProducto, it.cantidad, it.observaciones.trim().ifEmpty { null })
+                detalles = carrito.lineas.mapIndexed { indice, linea ->
+                    // La API actual admite texto en los detalles. Enviar las indicaciones una sola vez.
+                    val indicaciones = carrito.indicaciones.trim().takeIf { indice == 0 && it.isNotEmpty() }
+                    DetallePedidoDto(
+                        linea.idProducto,
+                        linea.cantidad,
+                        indicaciones?.let { PREFIJO_INDICACIONES_PEDIDO + it }
+                            ?: linea.observaciones.trim().ifEmpty { null },
+                    )
                 }
             )
         )
