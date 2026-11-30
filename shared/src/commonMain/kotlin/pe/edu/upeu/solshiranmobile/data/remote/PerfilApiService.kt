@@ -8,6 +8,7 @@ import pe.edu.upeu.solshiranmobile.data.remote.dto.GuardarPerfilDto
 import pe.edu.upeu.solshiranmobile.data.remote.dto.PerfilDto
 
 class PerfilApiService(private val cliente: HttpClient, private val configuracion: ConfiguracionApi) {
+    val origen: String get() = configuracion.origen
     suspend fun consultar(token: String): PerfilDto {
         val respuesta = cliente.get(configuracion.origen + "/api/v1/usuarios/me") { bearerAuth(token) }
         respuesta.exigirExito()

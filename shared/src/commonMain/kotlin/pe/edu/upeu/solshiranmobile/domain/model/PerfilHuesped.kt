@@ -4,7 +4,8 @@ data class PerfilHuesped(
     val id: Long,
     val usuario: String,
     val email: String,
-    val persona: DatosPersonales?
+    val persona: DatosPersonales?,
+    val fotoUrl: String? = null
 )
 
 data class DatosPersonales(

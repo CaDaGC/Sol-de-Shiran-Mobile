@@ -7,7 +7,8 @@ data class PerfilDto(
     val id: Long,
     val nombreUsuario: String,
     val email: String,
-    val persona: PersonaDto? = null
+    val persona: PersonaDto? = null,
+    val fotoPerfil: String? = null
 )
 
 @Serializable
