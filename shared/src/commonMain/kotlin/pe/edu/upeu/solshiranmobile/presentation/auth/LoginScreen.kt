@@ -34,6 +34,7 @@ fun LoginScreen(
     cambiarContrasena: (String) -> Unit,
     alternarContrasena: () -> Unit,
     ingresar: () -> Unit,
+    crearCuenta: (() -> Unit)? = null,
 ) {
     val paleta = MaterialTheme.colorScheme
     Box(
@@ -139,6 +140,11 @@ fun LoginScreen(
                 }
             }
             Text("Acceso para huéspedes con cuenta de cliente", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+            if (crearCuenta != null) {
+                TextButton(onClick = crearCuenta, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Crear cuenta en la web")
+                }
+            }
         }
     }
 }

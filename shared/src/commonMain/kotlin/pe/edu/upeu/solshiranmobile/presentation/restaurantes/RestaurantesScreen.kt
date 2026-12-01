@@ -21,7 +21,11 @@ import pe.edu.upeu.solshiranmobile.domain.model.Restaurante
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = false) {
+fun RestaurantesScreen(
+    viewModel: RestaurantesViewModel,
+    abrirCarta: Boolean = false,
+    abrirCatalogo: (() -> Unit)? = null,
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.cargar() }
     val seleccion = estado.seleccion
@@ -50,6 +54,11 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
                             Text("Entrega en: " + seleccion.entrega.nombreCabana)
                             Text("Reserva " + seleccion.entrega.codigoReserva)
                             Text("La carta y la selección de productos estarán disponibles en la siguiente etapa.")
+                            if (abrirCatalogo != null) {
+                                Button(onClick = abrirCatalogo, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Abrir carta y hacer un pedido")
+                                }
+                            }
                             OutlinedButton(onClick = viewModel::volver) { Text("Volver a restaurantes") }
                         }
                     }
@@ -111,7 +120,9 @@ fun RestaurantesScreen(viewModel: RestaurantesViewModel, abrirCarta: Boolean = f
                             if (inicio.restaurantes.isEmpty()) item { Text("Por ahora no hay restaurantes disponibles.") }
                             items(inicio.restaurantes, key = { it.idRestaurante }) { restaurante ->
                                 TarjetaRestaurante(restaurante) {
-                                    Button(onClick = { viewModel.elegir(restaurante.idRestaurante) }, enabled = estado.seleccionando == null) {
+                                    if (abrirCatalogo != null) {
+                                        Button(onClick = abrirCatalogo) { Text("Ver carta y pedir") }
+                                    } else Button(onClick = { viewModel.elegir(restaurante.idRestaurante) }, enabled = estado.seleccionando == null) {
                                         if (estado.seleccionando == restaurante.idRestaurante) {
                                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                                             Spacer(Modifier.width(8.dp))

@@ -15,7 +15,14 @@ import pe.edu.upeu.solshiranmobile.domain.model.Sesion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InicioScreen(sesion: Sesion, estado: InicioUiState, verificar: () -> Unit, irRestaurantes: () -> Unit) {
+fun InicioScreen(
+    sesion: Sesion,
+    estado: InicioUiState,
+    verificar: () -> Unit,
+    irReservasWeb: (() -> Unit)? = null,
+    irCatalogoWeb: (() -> Unit)? = null,
+    irRestaurantes: () -> Unit,
+) {
     PullToRefreshBox(
         isRefreshing = estado.cargando,
         onRefresh = verificar,
@@ -77,6 +84,16 @@ fun InicioScreen(sesion: Sesion, estado: InicioUiState, verificar: () -> Unit, i
                         Text("Si ya llegaste al complejo, consulta con recepción.", style = MaterialTheme.typography.bodyMedium)
                         OutlinedButton(onClick = verificar) { Text("Verificar mi estadía") }
                     }
+                }
+            }
+            if (irCatalogoWeb != null) {
+                OutlinedButton(onClick = irCatalogoWeb, modifier = Modifier.fillMaxWidth()) {
+                    Text("Ver cabañas y reservar en la web")
+                }
+            }
+            if (irReservasWeb != null) {
+                TextButton(onClick = irReservasWeb, modifier = Modifier.fillMaxWidth()) {
+                    Text("Mis reservas en la web")
                 }
             }
         }

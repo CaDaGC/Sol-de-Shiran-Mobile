@@ -14,7 +14,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         solicitarRedLocalDePrueba()
-        setContent { App(pantallaCarta = { ruta, volver, carrito -> CartaDigitalScreen(ruta, volver, carrito) }) }
+        setContent {
+            App(
+                pantallaCarta = { ruta, volver, carrito -> CartaDigitalScreen(ruta, volver, carrito) },
+                webPublica = BuildConfig.API_URL.trimEnd('/').takeIf { it.startsWith("https://") },
+            )
+        }
     }
 
     private fun solicitarRedLocalDePrueba() {

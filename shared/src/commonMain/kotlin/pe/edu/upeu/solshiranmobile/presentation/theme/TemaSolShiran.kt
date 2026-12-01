@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import pe.edu.upeu.solshiranmobile.getPlatform
 
 private val colores = lightColorScheme(
     primary = Color(0xFF315B3D), onPrimary = Color.White,
@@ -28,7 +29,7 @@ private val colores = lightColorScheme(
 )
 
 private val base = Typography()
-private val tipografia = Typography(
+private val tipografiaAndroid = Typography(
     headlineLarge = base.headlineLarge.copy(
         fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold,
         fontSize = 38.sp, lineHeight = 42.sp, letterSpacing = (-0.5).sp,
@@ -40,6 +41,21 @@ private val tipografia = Typography(
     headlineSmall = base.headlineSmall.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold),
     titleLarge = base.titleLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold),
     bodyLarge = base.bodyLarge.copy(lineHeight = 25.sp),
+    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+)
+
+private val tipografiaIos = Typography(
+    headlineLarge = base.headlineLarge.copy(
+        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+        fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.4).sp,
+    ),
+    headlineMedium = base.headlineMedium.copy(
+        fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp, lineHeight = 34.sp,
+    ),
+    headlineSmall = base.headlineSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold),
+    titleLarge = base.titleLarge.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold),
+    bodyLarge = base.bodyLarge.copy(lineHeight = 24.sp),
     labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
 )
 
@@ -78,5 +94,11 @@ internal fun PaisajeSolShiran(modifier: Modifier) {
 
 @Composable
 fun TemaSolShiran(contenido: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colores, typography = tipografia, shapes = formas, content = contenido)
+    val ios = getPlatform().name.startsWith("iOS", ignoreCase = true)
+    MaterialTheme(
+        colorScheme = colores,
+        typography = if (ios) tipografiaIos else tipografiaAndroid,
+        shapes = formas,
+        content = contenido,
+    )
 }

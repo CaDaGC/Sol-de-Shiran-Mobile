@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,8 +19,12 @@ import pe.edu.upeu.solshiranmobile.presentation.sesion.SesionViewModel
 import pe.edu.upeu.solshiranmobile.presentation.theme.TemaSolShiran
 
 @Composable
-fun App(pantallaCarta: (@Composable (CartaDigital, () -> Unit, AccionesCarritoCarta) -> Unit)? = null) {
+fun App(
+    pantallaCarta: (@Composable (CartaDigital, () -> Unit, AccionesCarritoCarta) -> Unit)? = null,
+    webPublica: String? = null,
+) {
     val sesionVm = koinViewModel<SesionViewModel>()
+    val navegador = LocalUriHandler.current
     val estado by sesionVm.estado.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { sesionVm.validarVigencia() }
     TemaSolShiran {
@@ -30,8 +35,18 @@ fun App(pantallaCarta: (@Composable (CartaDigital, () -> Unit, AccionesCarritoCa
                 if (sesion == null) {
                     val loginVm = koinViewModel<LoginViewModel>()
                     val login by loginVm.estado.collectAsStateWithLifecycle()
-                    LoginScreen(login, estado.mensaje, loginVm::cambiarCorreo, loginVm::cambiarContrasena, loginVm::alternarContrasena, loginVm::ingresar)
-                } else key(sesion.idUsuario, sesion.expiraEn) { PrincipalScreen(sesion, estado.cerrando, sesionVm::cerrarSesion, pantallaCarta) }
+                    LoginScreen(
+                        login, estado.mensaje, loginVm::cambiarCorreo, loginVm::cambiarContrasena,
+                        loginVm::alternarContrasena, loginVm::ingresar,
+                        crearCuenta = webPublica?.let { origen -> { navegador.openUri("$origen/registro") } },
+                    )
+                } else key(sesion.idUsuario, sesion.expiraEn) {
+                    PrincipalScreen(
+                        sesion, estado.cerrando, sesionVm::cerrarSesion, pantallaCarta,
+                        irReservasWeb = webPublica?.let { origen -> { navegador.openUri("$origen/mis-reservas") } },
+                        irCatalogoWeb = webPublica?.let { origen -> { navegador.openUri("$origen/catalogo") } },
+                    )
+                }
             }
         }
     }

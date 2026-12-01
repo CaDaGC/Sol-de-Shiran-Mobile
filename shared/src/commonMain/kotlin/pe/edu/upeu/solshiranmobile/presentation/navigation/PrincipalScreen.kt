@@ -20,6 +20,7 @@ import pe.edu.upeu.solshiranmobile.presentation.restaurantes.RestaurantesScreen
 import pe.edu.upeu.solshiranmobile.presentation.restaurantes.RestaurantesViewModel
 import pe.edu.upeu.solshiranmobile.domain.model.EntregaPedido
 import pe.edu.upeu.solshiranmobile.domain.model.Sesion
+import pe.edu.upeu.solshiranmobile.getPlatform
 import pe.edu.upeu.solshiranmobile.navigation.CartaDigital
 import pe.edu.upeu.solshiranmobile.navigation.DestinoPrincipal
 import pe.edu.upeu.solshiranmobile.presentation.carrito.AccionesCarritoCarta
@@ -46,8 +47,11 @@ fun PrincipalScreen(
     sesion: Sesion,
     cerrando: Boolean,
     cerrarSesion: () -> Unit,
-    pantallaCarta: (@Composable (CartaDigital, () -> Unit, AccionesCarritoCarta) -> Unit)? = null
+    pantallaCarta: (@Composable (CartaDigital, () -> Unit, AccionesCarritoCarta) -> Unit)? = null,
+    irReservasWeb: (() -> Unit)? = null,
+    irCatalogoWeb: (() -> Unit)? = null,
 ) {
+    val esIos = getPlatform().name.startsWith("iOS", ignoreCase = true)
     val inicio = koinViewModel<InicioViewModel>(key = "inicio-" + sesion.idUsuario + "-" + sesion.expiraEn)
     val estado by inicio.estado.collectAsStateWithLifecycle()
     val restaurantes = koinViewModel<RestaurantesViewModel>(key = "restaurantes-" + sesion.idUsuario + "-" + sesion.expiraEn)
@@ -88,67 +92,99 @@ fun PrincipalScreen(
             restaurantes.volver()
         }
     }
+    val tituloBarra: @Composable () -> Unit = {
+        Text(
+            when {
+                enCarta -> "Carta digital"
+                enCarrito -> "Carrito de pedido"
+                enDetallePedido -> "Detalle del pedido"
+                ruta == DestinoPrincipal.INICIO.ruta -> "Sol de Shirán"
+                else -> actual.titulo
+            },
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    val iconoNavegacion: @Composable () -> Unit = {
+        if (enCarta) IconButton(onClick = { nav.popBackStack() }) { IconoApp(TipoIcono.VOLVER, "Volver a restaurantes") }
+        else if (enDetallePedido) IconButton(onClick = { nav.popBackStack() }) {
+            IconoApp(TipoIcono.VOLVER, "Volver a mis pedidos")
+        }
+        else if (enCarrito) IconButton(onClick = {
+            if (!nav.popBackStack()) navegar(DestinoPrincipal.INICIO)
+        }) { IconoApp(TipoIcono.VOLVER, "Volver") }
+        else if (actual == DestinoPrincipal.PEDIDOS &&
+            nav.previousBackStackEntry?.destination?.route == DestinoPrincipal.CARRITO.ruta
+        ) IconButton(onClick = { nav.popBackStack() }) {
+            IconoApp(TipoIcono.VOLVER, "Volver al carrito")
+        }
+        else if (actual != DestinoPrincipal.INICIO) IconButton(onClick = {
+            if (actual == DestinoPrincipal.RESTAURANTES && estadoRestaurantes.seleccion != null) restaurantes.volver()
+            else navegar(DestinoPrincipal.INICIO)
+        }) { IconoApp(TipoIcono.VOLVER, "Volver al inicio") }
+    }
+    val accionesBarra: @Composable RowScope.() -> Unit = {
+        if (enCarta) {
+            val padre = remember(entrada) { nav.getBackStackEntry(RUTA_PRINCIPAL) }
+            val carrito = koinViewModel<CarritoViewModel>(viewModelStoreOwner = padre)
+            val estadoCarrito by carrito.estado.collectAsStateWithLifecycle()
+            val cantidad = estadoCarrito.carrito?.cantidad ?: 0L
+            FilledTonalIconButton(
+                onClick = ::abrirCarritoDesdeCarta,
+                modifier = Modifier.padding(end = 8.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            ) {
+                BadgedBox(badge = {
+                    if (cantidad > 0) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) { Text(if (cantidad > 99) "99+" else cantidad.toString()) }
+                    }
+                }) {
+                    val descripcion = if (cantidad > 0) "Ver carrito, $cantidad en total" else "Ver carrito"
+                    IconoApp(TipoIcono.CARRITO, descripcion)
+                }
+            }
+        } else if (ruta == DestinoPrincipal.INICIO.ruta) {
+            TextButton(onClick = { navegar(DestinoPrincipal.PEDIDOS) }) { Text("Mis pedidos") }
+        }
+    }
+    val coloresBarra = TopAppBarDefaults.topAppBarColors(
+        containerColor = MaterialTheme.colorScheme.background,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+    )
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                titleContentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-            title = { Text(when { enCarta -> "Carta digital"; enCarrito -> "Carrito de pedido"; enDetallePedido -> "Detalle del pedido"; ruta == DestinoPrincipal.INICIO.ruta -> "Sol de Shirán"; else -> actual.titulo }, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = {
-                if (enCarta) IconButton(onClick = { nav.popBackStack() }) { IconoApp(TipoIcono.VOLVER, "Volver a restaurantes") }
-                else if (enDetallePedido) IconButton(onClick = { nav.popBackStack() }) {
-                    IconoApp(TipoIcono.VOLVER, "Volver a mis pedidos")
-                }
-                else if (enCarrito) IconButton(onClick = {
-                    if (!nav.popBackStack()) navegar(DestinoPrincipal.INICIO)
-                }) { IconoApp(TipoIcono.VOLVER, "Volver") }
-                else if (actual == DestinoPrincipal.PEDIDOS &&
-                    nav.previousBackStackEntry?.destination?.route == DestinoPrincipal.CARRITO.ruta
-                ) IconButton(onClick = { nav.popBackStack() }) {
-                    IconoApp(TipoIcono.VOLVER, "Volver al carrito")
-                }
-                else if (actual != DestinoPrincipal.INICIO) IconButton(onClick = {
-                    if (actual == DestinoPrincipal.RESTAURANTES && estadoRestaurantes.seleccion != null) restaurantes.volver()
-                    else navegar(DestinoPrincipal.INICIO)
-                }) { IconoApp(TipoIcono.VOLVER, "Volver al inicio") }
-            },
-            actions = {
-                if (enCarta) {
-                    val padre = remember(entrada) { nav.getBackStackEntry(RUTA_PRINCIPAL) }
-                    val carrito = koinViewModel<CarritoViewModel>(viewModelStoreOwner = padre)
-                    val estadoCarrito by carrito.estado.collectAsStateWithLifecycle()
-                    val cantidad = estadoCarrito.carrito?.cantidad ?: 0L
-                    FilledTonalIconButton(
-                        onClick = ::abrirCarritoDesdeCarta,
-                        modifier = Modifier.padding(end = 8.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    ) {
-                        BadgedBox(badge = {
-                            if (cantidad > 0) {
-                                Badge(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ) { Text(if (cantidad > 99) "99+" else cantidad.toString()) }
-                            }
-                        }) {
-                            val descripcion = if (cantidad > 0) "Ver carrito, $cantidad en total" else "Ver carrito"
-                            IconoApp(TipoIcono.CARRITO, descripcion)
-                        }
-                    }
-                } else if (ruta == DestinoPrincipal.INICIO.ruta) {
-                    OutlinedButton(onClick = { navegar(DestinoPrincipal.PEDIDOS) }) { Text("Mis pedidos") }
-                }
-            }) },
+        topBar = {
+            if (esIos) {
+                CenterAlignedTopAppBar(
+                    title = tituloBarra,
+                    navigationIcon = iconoNavegacion,
+                    actions = accionesBarra,
+                    colors = coloresBarra,
+                )
+            } else {
+                TopAppBar(
+                    title = tituloBarra,
+                    navigationIcon = iconoNavegacion,
+                    actions = accionesBarra,
+                    colors = coloresBarra,
+                )
+            }
+        },
         bottomBar = {
             if (!enCarrito && !enDetallePedido) {
                 Column {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    NavigationBar(
+                        containerColor = if (esIos) MaterialTheme.colorScheme.background
+                        else MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
                         DestinoPrincipal.entries.forEach { destino ->
                             val requiereEstadia = destino == DestinoPrincipal.RESTAURANTES || destino == DestinoPrincipal.CARRITO
                             NavigationBarItem(
@@ -162,11 +198,13 @@ fun PrincipalScreen(
                                 },
                                 enabled = !requiereEstadia || habilitado,
                                 colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    indicatorColor = if (esIos) MaterialTheme.colorScheme.background
+                                    else MaterialTheme.colorScheme.primaryContainer,
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    selectedTextColor = if (esIos) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 ),
                                 icon = {
                                     IconoApp(when (destino) {
@@ -194,7 +232,10 @@ fun PrincipalScreen(
         ) {
             composable(DestinoPrincipal.INICIO.ruta) {
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { inicio.verificar() }
-                InicioScreen(sesion, estado, inicio::verificar) { navegar(DestinoPrincipal.RESTAURANTES) }
+                InicioScreen(
+                    sesion, estado, inicio::verificar, irReservasWeb, irCatalogoWeb,
+                    irRestaurantes = { navegar(DestinoPrincipal.RESTAURANTES) },
+                )
             }
             composable(DestinoPrincipal.PEDIDOS.ruta) {
                 val pedidos = koinViewModel<HistorialPedidosViewModel>(key = "pedidos-${sesion.idUsuario}-${sesion.expiraEn}")
@@ -214,7 +255,11 @@ fun PrincipalScreen(
                 PerfilScreen(perfil, cerrando = cerrando, cerrarSesion = { confirmarSalida = true })
             }
             composable(DestinoPrincipal.RESTAURANTES.ruta) {
-                RestaurantesScreen(restaurantes, abrirCarta = pantallaCarta != null)
+                RestaurantesScreen(
+                    restaurantes,
+                    abrirCarta = pantallaCarta != null,
+                    abrirCatalogo = irCatalogoWeb.takeIf { esIos },
+                )
             }
             if (pantallaCarta != null) {
                 composable<CartaDigital> { entradaCarta ->
@@ -272,7 +317,13 @@ fun PrincipalScreen(
                     it != DestinoPrincipal.PERFIL &&
                     (it != DestinoPrincipal.CARRITO || pantallaCarta == null)
             }.forEach { destino ->
-                composable(destino.ruta) { SeccionPendienteScreen(destino, sesion, { navegar(DestinoPrincipal.INICIO) }, { confirmarSalida = true }) }
+                composable(destino.ruta) {
+                    if (destino == DestinoPrincipal.CARRITO && esIos && irCatalogoWeb != null) {
+                        PantallaCarritoWeb(irCatalogoWeb)
+                    } else {
+                        SeccionPendienteScreen(destino, sesion, { navegar(DestinoPrincipal.INICIO) }, { confirmarSalida = true })
+                    }
+                }
             }
         }
     }
@@ -285,4 +336,22 @@ fun PrincipalScreen(
             ) { Text("Cerrar sesión") }
         },
         dismissButton = { OutlinedButton(onClick = { confirmarSalida = false }) { Text("Cancelar") } })
+}
+
+@Composable
+private fun PantallaCarritoWeb(abrirCatalogo: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Tu pedido", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "Abre el catálogo para elegir restaurante, agregar productos y completar tu pedido.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = abrirCatalogo, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+            Text("Abrir carta y carrito")
+        }
+    }
 }

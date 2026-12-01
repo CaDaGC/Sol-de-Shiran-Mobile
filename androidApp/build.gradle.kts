@@ -28,12 +28,8 @@ android {
         applicationId = "pe.edu.upeu.solshiranmobile"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        val apiUrl = providers.gradleProperty("solshiran.apiUrl")
-            .orElse(providers.environmentVariable("SOLSHIRAN_API_URL"))
-            .orElse("http://10.0.2.2:8061").get()
-        buildConfigField("String", "API_URL", "\"" + apiUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
     packaging {
         resources {
@@ -41,7 +37,19 @@ android {
         }
     }
     buildTypes {
+        val apiUrl = providers.gradleProperty("solshiran.apiUrl")
+            .orElse(providers.environmentVariable("SOLSHIRAN_API_URL"))
+        val origenPublicado = "https://d1rp42v9fk2b1x.cloudfront.net"
+        debug {
+            val origen = apiUrl.getOrElse("http://10.0.2.2:8061")
+            buildConfigField("String", "API_URL", "\"" + origen.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+        }
         release {
+            val origen = apiUrl.getOrElse(origenPublicado).trimEnd('/')
+            require(origen.matches(Regex("https://[A-Za-z0-9.-]+(?::[0-9]+)?"))) {
+                "La URL de producción debe ser un origen HTTPS, sin ruta ni credenciales."
+            }
+            buildConfigField("String", "API_URL", "\"${origen}\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
