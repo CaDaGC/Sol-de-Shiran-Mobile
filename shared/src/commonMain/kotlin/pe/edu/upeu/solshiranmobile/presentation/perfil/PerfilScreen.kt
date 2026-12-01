@@ -20,7 +20,6 @@ import coil3.compose.SubcomposeAsyncImage
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import pe.edu.upeu.solshiranmobile.domain.model.DatosPersonales
 import pe.edu.upeu.solshiranmobile.domain.model.PerfilHuesped
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,10 +37,11 @@ fun PerfilScreen(modelo: PerfilViewModel, cerrando: Boolean, cerrarSesion: () ->
             Text("Mi perfil", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             estado.aviso?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-            val perfil = estado.borrador ?: estado.perfil
+            val perfil = estado.perfil
+            val usuarioEnEdicion = estado.usuarioEnEdicion
             if (perfil == null) {
                 if (!estado.cargando) Button(onClick = modelo::cargar) { Text("Reintentar") }
-            } else if (estado.borrador == null) {
+            } else if (usuarioEnEdicion == null) {
                 EncabezadoPerfil(perfil)
                 OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -62,22 +62,25 @@ fun PerfilScreen(modelo: PerfilViewModel, cerrando: Boolean, cerrarSesion: () ->
                         }
                     }
                 }
-                Button(onClick = modelo::editar, modifier = Modifier.fillMaxWidth()) { Text("Editar perfil") }
+                Button(onClick = modelo::editar, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) { Text("Editar usuario") }
             } else {
                 EncabezadoPerfil(perfil)
                 OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Editar mis datos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        CampoPerfil("Usuario", perfil.usuario) { valor -> modelo.cambiar { it.copy(usuario = valor) } }
-                        CampoPerfil("Correo", perfil.email) { valor -> modelo.cambiar { it.copy(email = valor) } }
-                        perfil.persona?.let { persona ->
-                            CampoPersona("Nombres", persona.nombres, modelo) { copy(nombres = it) }
-                            CampoPersona("Apellidos", persona.apellidos, modelo) { copy(apellidos = it) }
-                            CampoPersona("Tipo de documento", persona.tipoDocumento, modelo) { copy(tipoDocumento = it) }
-                            CampoPersona("Número de documento", persona.numeroDocumento, modelo) { copy(numeroDocumento = it) }
-                            CampoPersona("Teléfono", persona.telefono, modelo) { copy(telefono = it) }
-                            CampoPersona("Dirección", persona.direccion, modelo) { copy(direccion = it) }
-                        }
+                        Text("Editar usuario", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = usuarioEnEdicion,
+                            onValueChange = modelo::cambiarUsuario,
+                            label = { Text("Nombre de usuario") },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !estado.guardando,
+                            singleLine = true,
+                        )
+                        Text(
+                            "Puedes actualizar el correo y los datos personales desde la web.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,19 +137,5 @@ private fun DatoPerfil(etiqueta: String, valor: String) {
     Column {
         Text(etiqueta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(valor, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-private fun CampoPerfil(etiqueta: String, valor: String, cambiar: (String) -> Unit) {
-    OutlinedTextField(value = valor, onValueChange = cambiar, label = { Text(etiqueta) },
-        modifier = Modifier.fillMaxWidth(), singleLine = true)
-}
-
-@Composable
-private fun CampoPersona(etiqueta: String, valor: String, modelo: PerfilViewModel,
-                         actualizar: DatosPersonales.(String) -> DatosPersonales) {
-    CampoPerfil(etiqueta, valor) { texto ->
-        modelo.cambiar { perfil -> perfil.copy(persona = perfil.persona?.actualizar(texto)) }
     }
 }

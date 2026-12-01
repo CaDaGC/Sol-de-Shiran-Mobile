@@ -2,7 +2,6 @@ package pe.edu.upeu.solshiranmobile.data.repository
 
 import pe.edu.upeu.solshiranmobile.data.remote.PerfilApiService
 import pe.edu.upeu.solshiranmobile.data.remote.dto.GuardarPerfilDto
-import pe.edu.upeu.solshiranmobile.data.remote.dto.PersonaDto
 import pe.edu.upeu.solshiranmobile.data.remote.dto.PerfilDto
 import pe.edu.upeu.solshiranmobile.data.remote.peticionSegura
 import pe.edu.upeu.solshiranmobile.domain.model.DatosPersonales
@@ -16,11 +15,10 @@ class PerfilRepositoryImpl(private val api: PerfilApiService) : PerfilRepository
         api.consultar(sesion.token).aPerfil(sesion.idUsuario, api.origen)
     }
 
-    override suspend fun guardar(sesion: Sesion, perfil: PerfilHuesped) = peticionSegura {
-        val persona = perfil.persona
-        val datos = GuardarPerfilDto(perfil.usuario.trim(), perfil.email.trim(),
-            persona?.let { PersonaDto(it.id, it.nombres.trim(), it.apellidos.trim(),
-                it.tipoDocumento.trim(), it.numeroDocumento.trim(), it.telefono.trim(), it.direccion.trim()) })
+    override suspend fun guardarUsuario(sesion: Sesion, usuario: String) = peticionSegura {
+        // El contrato de actualización exige el correo vigente y permite omitir los datos personales.
+        val perfilActual = consultar(sesion)
+        val datos = GuardarPerfilDto(usuario, perfilActual.email)
         api.guardar(sesion.token, sesion.idUsuario, datos).aPerfil(sesion.idUsuario, api.origen)
     }
 }

@@ -248,6 +248,7 @@ fun PrincipalScreen(
                         reservaNoVigente = reservaNoVigente,
                         descartarPendiente = { carrito.descartarPendiente(reservaNoVigente) },
                         verPedidos = { nav.navigate(DestinoPrincipal.PEDIDOS.ruta) { launchSingleTop = true } },
+                        cerrarConfirmacion = carrito::cerrarConfirmacion,
                         puedeIrARestaurantes = puedePedir,
                         entregaVigente = entregaVigente,
                         verificandoEstadia = estado.cargando,

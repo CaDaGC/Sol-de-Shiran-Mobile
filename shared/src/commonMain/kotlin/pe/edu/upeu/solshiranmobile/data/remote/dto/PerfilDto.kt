@@ -26,5 +26,4 @@ data class PersonaDto(
 data class GuardarPerfilDto(
     val nombreUsuario: String,
     val email: String,
-    val persona: PersonaDto? = null
 )

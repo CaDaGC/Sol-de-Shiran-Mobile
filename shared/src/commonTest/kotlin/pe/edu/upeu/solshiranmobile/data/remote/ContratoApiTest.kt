@@ -7,6 +7,9 @@ import kotlin.io.encoding.Base64
 import kotlin.test.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import pe.edu.upeu.solshiranmobile.data.repository.PerfilRepositoryImpl
+import pe.edu.upeu.solshiranmobile.fixtures.sesionPrueba
 import pe.edu.upeu.solshiranmobile.data.mapper.aDominio
 import pe.edu.upeu.solshiranmobile.data.remote.dto.LoginResponseDto
 import pe.edu.upeu.solshiranmobile.domain.model.ErrorAplicacion
@@ -34,6 +37,40 @@ class ContratoApiTest {
         try { assertFalse(EstadiaApiService(cliente, ConfiguracionApi("http://pruebas")).consultar(7, "token-cliente").activa) }
         finally { cliente.close() }
     }
+    @Test
+    fun edicionMovilActualizaSoloUsuarioYUsaElCorreoVigente() = runTest {
+        val metodos = mutableListOf<HttpMethod>()
+        val engine = MockEngine { peticion ->
+            metodos += peticion.method
+            assertEquals("Bearer token-de-prueba", peticion.headers[HttpHeaders.Authorization])
+            val nombre = if (peticion.method == HttpMethod.Get) {
+                assertEquals("/api/v1/usuarios/me", peticion.url.encodedPath)
+                "Anterior"
+            } else {
+                assertEquals(HttpMethod.Put, peticion.method)
+                assertEquals("/api/v1/usuarios/7", peticion.url.encodedPath)
+                assertEquals(
+                    Json.parseToJsonElement("""{"nombreUsuario":"Nuevo","email":"vigente@example.com"}"""),
+                    Json.parseToJsonElement((peticion.body as TextContent).text),
+                )
+                "Nuevo"
+            }
+            respond(
+                """{"id":7,"nombreUsuario":"$nombre","email":"vigente@example.com"}""",
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val cliente = HttpClientFactory.crear(engine)
+        try {
+            val repo = PerfilRepositoryImpl(PerfilApiService(cliente, ConfiguracionApi("http://pruebas")))
+            val perfil = repo.guardarUsuario(sesionPrueba(), "Nuevo")
+            assertEquals("Nuevo", perfil.usuario)
+            assertEquals(listOf(HttpMethod.Get, HttpMethod.Put), metodos)
+        } finally {
+            cliente.close()
+        }
+    }
+
     @Test fun tokenRechazadoSolicitaNuevoLogin() = runTest {
         val cliente = HttpClientFactory.crear(MockEngine { respond("{}", HttpStatusCode.Unauthorized) })
         try { assertTrue(assertFailsWith<ErrorAplicacion> { EstadiaApiService(cliente, ConfiguracionApi("http://pruebas")).consultar(7, "vencido") }.requiereLogin) }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -20,7 +21,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import pe.edu.upeu.solshiranmobile.domain.model.Carrito
 import pe.edu.upeu.solshiranmobile.domain.model.LineaCarrito
@@ -45,11 +48,39 @@ fun CarritoScreen(
     reservaNoVigente: Boolean,
     descartarPendiente: () -> Unit,
     verPedidos: () -> Unit,
+    cerrarConfirmacion: () -> Unit,
     puedeIrARestaurantes: Boolean,
 ) {
     val confirmado = estado.confirmado
     val carrito = estado.carrito
     val puedeDescartar = reservaNoVigente && !estado.enviando && carrito?.claveSolicitud != null
+    val metodoPago = carrito?.metodoPago
+    val puedeEnviar = carrito != null && entregaVigente && metodoPago != null && !estado.enviando
+    var confirmarEnvio by rememberSaveable { mutableStateOf(false) }
+    if (confirmarEnvio && carrito != null && metodoPago != null && carrito.claveSolicitud == null) {
+        RevisionPedido(
+            carrito = carrito,
+            metodoPago = metodoPago,
+            puedeEnviar = puedeEnviar,
+            cerrar = { confirmarEnvio = false },
+            enviar = {
+                confirmarEnvio = false
+                enviar()
+            },
+        )
+    }
+    if (confirmado != null) {
+        ConfirmacionPedido(
+            pedido = confirmado,
+            puedeIrARestaurantes = puedeIrARestaurantes,
+            cerrar = cerrarConfirmacion,
+            verPedidos = {
+                cerrarConfirmacion()
+                verPedidos()
+            },
+            irARestaurantes = irARestaurantes,
+        )
+    }
     var confirmarDescarte by rememberSaveable(carrito?.claveSolicitud) { mutableStateOf(false) }
     if (confirmarDescarte && puedeDescartar) {
         AlertDialog(
@@ -75,7 +106,6 @@ fun CarritoScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         when {
-            confirmado != null -> ConfirmacionPedido(confirmado, puedeIrARestaurantes, irARestaurantes)
             carrito == null -> Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -169,8 +199,14 @@ fun CarritoScreen(
                             )
                         }
                         Button(
-                            onClick = if (puedeDescartar) ({ confirmarDescarte = true }) else enviar,
-                            enabled = puedeDescartar || (entregaVigente && carrito.metodoPago != null && !estado.enviando),
+                            onClick = {
+                                when {
+                                    puedeDescartar -> confirmarDescarte = true
+                                    carrito.claveSolicitud != null -> enviar()
+                                    else -> confirmarEnvio = true
+                                }
+                            },
+                            enabled = puedeDescartar || puedeEnviar,
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                         ) {
@@ -298,24 +334,113 @@ private fun FilaImporte(etiqueta: String, importe: String, destacado: Boolean = 
 }
 
 @Composable
+private fun RevisionPedido(
+    carrito: Carrito,
+    metodoPago: MetodoPagoPresencial,
+    puedeEnviar: Boolean,
+    cerrar: () -> Unit,
+    enviar: () -> Unit,
+) {
+    DialogoPedido(cerrar) {
+        Text("¿Todo listo para pedir?", style = MaterialTheme.typography.headlineSmall)
+        Text("Revisa tu pedido antes de enviarlo.", textAlign = TextAlign.Center)
+        ResumenDialogoPedido {
+            val unidad = if (carrito.cantidad == 1L) "producto" else "productos"
+            Text("Entrega en ${carrito.entrega.nombreCabana}", style = MaterialTheme.typography.titleMedium)
+            Text("${carrito.cantidad} $unidad")
+            Text("Pago presencial · ${metodoPago.etiqueta}")
+            HorizontalDivider()
+            FilaImporte("Total", mostrarSoles(carrito.totalCentimos), destacado = true)
+        }
+        Button(
+            onClick = enviar,
+            enabled = puedeEnviar,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) { Text("Confirmar y enviar") }
+        OutlinedButton(
+            onClick = cerrar,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) { Text("Seguir revisando") }
+    }
+}
+
+@Composable
 private fun ConfirmacionPedido(
     pedido: PedidoConfirmado,
     puedeIrARestaurantes: Boolean,
+    cerrar: () -> Unit,
+    verPedidos: () -> Unit,
     irARestaurantes: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TarjetaCarrito {
-            Text("Pedido enviado", style = MaterialTheme.typography.headlineSmall)
-            Text(pedido.codigo, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    DialogoPedido(cerrar) {
+        val colores = MaterialTheme.colorScheme
+        Surface(shape = CircleShape, color = colores.primaryContainer, contentColor = colores.onPrimaryContainer) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Text("✓", style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+        Text("¡Pedido enviado!", style = MaterialTheme.typography.headlineSmall)
+        Text("El restaurante recibió tu pedido.", textAlign = TextAlign.Center)
+        ResumenDialogoPedido {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(pedido.codigo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = colores.secondaryContainer,
+                    contentColor = colores.onSecondaryContainer,
+                ) {
+                    Text("Registrado", Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+            }
             Text(pedido.nombreRestaurante)
             Text("Entrega en ${pedido.nombreCabana}")
+            HorizontalDivider()
             FilaImporte("Total", mostrarSoles(pedido.totalCentimos), destacado = true)
         }
         Button(
+            onClick = verPedidos,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) { Text("Ver mis pedidos") }
+        OutlinedButton(
             onClick = irARestaurantes,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = MaterialTheme.shapes.medium,
         ) { Text(if (puedeIrARestaurantes) "Volver a restaurantes" else "Volver al inicio") }
+    }
+}
+
+@Composable
+private fun DialogoPedido(cerrar: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = cerrar) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+            Column(
+                Modifier.widthIn(max = 400.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = contenido,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResumenDialogoPedido(contenido: @Composable ColumnScope.() -> Unit) {
+    val colores = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = colores.primaryContainer,
+        contentColor = colores.onPrimaryContainer,
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = contenido)
     }
 }
 

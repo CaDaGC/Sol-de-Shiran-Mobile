@@ -15,7 +15,7 @@ data class PerfilUiState(
     val cargando: Boolean = true,
     val guardando: Boolean = false,
     val perfil: PerfilHuesped? = null,
-    val borrador: PerfilHuesped? = null,
+    val usuarioEnEdicion: String? = null,
     val error: String? = null,
     val aviso: String? = null
 )
@@ -26,7 +26,7 @@ class PerfilViewModel(private val gestionar: GestionarPerfilUseCase) : ViewModel
     private var consultando = false
 
     fun cargar() {
-        if (consultando || actual.value.guardando || actual.value.borrador != null) return
+        if (consultando || actual.value.guardando || actual.value.usuarioEnEdicion != null) return
         consultando = true
         actual.update { it.copy(cargando = true, error = null, aviso = null) }
         viewModelScope.launch {
@@ -37,24 +37,33 @@ class PerfilViewModel(private val gestionar: GestionarPerfilUseCase) : ViewModel
         }
     }
 
-    fun editar() { actual.update { it.copy(borrador = it.perfil, error = null, aviso = null) } }
-    fun cancelar() { actual.update { it.copy(borrador = null, error = null) } }
-    fun cambiar(cambio: (PerfilHuesped) -> PerfilHuesped) {
-        actual.update { it.copy(borrador = it.borrador?.let(cambio), error = null) }
+    fun editar() {
+        actual.update { it.copy(usuarioEnEdicion = it.perfil?.usuario, error = null, aviso = null) }
+    }
+
+    fun cancelar() {
+        actual.update { it.copy(usuarioEnEdicion = null, error = null) }
+    }
+
+    fun cambiarUsuario(usuario: String) {
+        actual.update {
+            if (it.usuarioEnEdicion == null || it.guardando) it
+            else it.copy(usuarioEnEdicion = usuario, error = null)
+        }
     }
 
     fun guardar() {
-        val borrador = actual.value.borrador ?: return
+        val usuario = actual.value.usuarioEnEdicion ?: return
         if (actual.value.guardando) return
         actual.update { it.copy(guardando = true, error = null, aviso = null) }
         viewModelScope.launch {
             try {
-                val guardado = gestionar.guardar(borrador)
-                actual.update { it.copy(guardando = false, perfil = guardado, borrador = null,
-                    aviso = "Perfil guardado correctamente.") }
+                val guardado = gestionar.guardarUsuario(usuario)
+                actual.update { it.copy(guardando = false, perfil = guardado, usuarioEnEdicion = null,
+                    aviso = "Nombre de usuario guardado.") }
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) { actual.update { it.copy(guardando = false,
-                error = (error as? ErrorAplicacion)?.mensajeUsuario ?: "No se pudo guardar el perfil. Inténtalo nuevamente.") } }
+                error = (error as? ErrorAplicacion)?.mensajeUsuario ?: "No se pudo guardar el nombre de usuario. Inténtalo nuevamente.") } }
         }
     }
 
