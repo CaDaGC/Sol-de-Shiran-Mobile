@@ -1,4 +1,5 @@
 TEAM_ID=
+API_BASE_URL=http://localhost:8061
 
 PRODUCT_NAME=SolShiranMobile
 PRODUCT_BUNDLE_IDENTIFIER=pe.edu.upeu.solshiranmobile.SolShiranMobile$(TEAM_ID)

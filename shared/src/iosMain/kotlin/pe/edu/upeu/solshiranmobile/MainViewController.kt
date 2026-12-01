@@ -10,11 +10,11 @@ import pe.edu.upeu.solshiranmobile.data.remote.ConfiguracionApi
 import pe.edu.upeu.solshiranmobile.di.initKoin
 import pe.edu.upeu.solshiranmobile.domain.model.Sesion
 
-fun MainViewController(): platform.UIKit.UIViewController {
+fun MainViewController(apiBaseUrl: String): platform.UIKit.UIViewController {
     if (GlobalContext.getOrNull() == null) {
         initKoin(module {
             single<HttpClientEngine> { Darwin.create() }
-            single { ConfiguracionApi("http://localhost:8061") }
+            single { ConfiguracionApi(apiBaseUrl) }
             single<AlmacenSesion> { object : AlmacenSesion {
                 private var sesion: Sesion? = null
                 override suspend fun guardar(sesion: Sesion) { this.sesion = sesion }

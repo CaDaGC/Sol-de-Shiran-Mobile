@@ -4,7 +4,8 @@ import Shared
 
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Self.Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        let apiBaseUrl = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String ?? "http://localhost:8061"
+        return MainViewControllerKt.MainViewController(apiBaseUrl: apiBaseUrl)
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Self.Context) {}
